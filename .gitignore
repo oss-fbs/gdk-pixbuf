@@ -1,4 +1,6 @@
 /subprojects/*/
 /build/
+/build-asan/
 /prefix/
+/prefix-asan/
 /deps/

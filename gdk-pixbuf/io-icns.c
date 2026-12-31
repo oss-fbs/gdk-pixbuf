@@ -433,20 +433,24 @@ gdk_pixbuf__icns_image_load_increment (gpointer       data,
 {
   IcnsProgressiveState *context = data;
   int i;
-  int filesize;
+  guint32 filesize;
   gint w, h;
+  const guchar *header;
 
   context->byte_array = g_byte_array_append (context->byte_array, buf, size);
 
   if (context->byte_array->len < 8)
     return TRUE;
 
-  filesize = (context->byte_array->data[4] << 24) |
-    (context->byte_array->data[5] << 16) |
-    (context->byte_array->data[6] << 8) |
-    (context->byte_array->data[7]);
+  /* Shift as unsigned. A byte promoted to int and shifted by 24 is
+   * undefined when its high bit is set. */
+  header = context->byte_array->data;
+  filesize = ((guint32) header[4] << 24)
+           | ((guint32) header[5] << 16)
+           | ((guint32) header[6] << 8)
+           | (guint32) header[7];
 
-  if (context->byte_array->len < filesize)
+  if (filesize > context->byte_array->len)
     return TRUE;
 
   for (i = 0; i < G_N_ELEMENTS(sizes) && !context->pixbuf; i++)

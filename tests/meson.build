@@ -183,6 +183,22 @@ endif
 if rsvg_libdir != ''
   test_env.prepend('LD_LIBRARY_PATH', rsvg_libdir)
 endif
+# Sanitizer runs only. The default build leaves b_sanitize at "none".
+# allocator_may_return_null lets the fail corpus's multi-terabyte images
+# hit the loaders' NULL path instead of aborting inside ASan's allocator.
+# An empty LD_PRELOAD drops libgtk3-nocsd, which otherwise is mapped
+# before libasan and ASan refuses to start.
+if get_option('b_sanitize') != 'none'
+  # max_allocation_size_mb stands in for the 100 MiB RLIMIT_DATA in
+  # pixbuf-randomly-modified. That rlimit counts ASan's multi-terabyte
+  # shadow as data, so it cannot be applied in this build. A single
+  # calloc past 100 MiB returns NULL instead of being killed by the OOM
+  # killer. soft_rss_limit_mb stops a run of smaller images from growing
+  # without bound between those checks.
+  test_env.set('ASAN_OPTIONS', 'halt_on_error=1:abort_on_error=1:print_summary=1:allocator_may_return_null=1:max_allocation_size_mb=100:soft_rss_limit_mb=512')
+  test_env.set('UBSAN_OPTIONS', 'halt_on_error=1:abort_on_error=1:print_summary=1:print_stacktrace=1')
+  test_env.set('LD_PRELOAD', '')
+endif
 
 foreach test_name, test_data: installed_tests
   test_sources = [ test_name + '.c', 'test-common.c' ]

@@ -211,6 +211,18 @@ compare_direntry_scores (gconstpointer a,
 	return 0;
 }
 
+/* A byte promoted to int and shifted by 24 is undefined when its high
+ * bit is set (UBSan: left shift of 240 by 24). Read the little-endian
+ * dword as unsigned instead. */
+static guint32
+ico_read_le32 (const guchar *p)
+{
+	return (guint32) p[0]
+	     | ((guint32) p[1] << 8)
+	     | ((guint32) p[2] << 16)
+	     | ((guint32) p[3] << 24);
+}
+
 static void DecodeHeader(guchar *Data, gint Bytes,
 			 struct ico_progressive_state *State,
 			 GError **error)
@@ -398,13 +410,13 @@ static void DecodeHeader(guchar *Data, gint Bytes,
 #endif
 	/* Add the palette to the headersize */
 
-	State->Header.width =
-	    (int)(BIH[7] << 24) + (BIH[6] << 16) + (BIH[5] << 8) + (BIH[4]);
+	State->Header.width = (int) ico_read_le32 (BIH + 4);
 	if (State->Header.width == 0)
 		State->Header.width = 256;
 
-	State->Header.height =
-	    (int)((BIH[11] << 24) + (BIH[10] << 16) + (BIH[9] << 8) + (BIH[8]))/2;
+	/* The high bit is a top-down flag. Casting the unsigned dword to
+	 * int keeps that sign without a signed shift. */
+	State->Header.height = ((int) ico_read_le32 (BIH + 8)) / 2;
 	    /* /2 because the BIH height includes the transparency mask */
 	if (State->Header.height == 0)
 		State->Header.height = 256;
@@ -433,8 +445,15 @@ static void DecodeHeader(guchar *Data, gint Bytes,
 	/* Determine the  palette size. If the header indicates 0, it
 	   is actually the maximum for the bpp. You have to love the
 	   guys who made the spec. */
-	I = (int)(BIH[35] << 24) + (BIH[34] << 16) + (BIH[33] << 8) + (BIH[32]);
-	I = I*4;
+	I = (int) ico_read_le32 (BIH + 32);
+	if (I < 0 || I > G_MAXINT / 4) {
+		g_set_error (error,
+			     GDK_PIXBUF_ERROR,
+			     GDK_PIXBUF_ERROR_CORRUPT_IMAGE,
+			     _("Invalid header in icon (%s)"), "palette size");
+		return;
+	}
+	I = I * 4;
 	if ((I==0)&&(State->Type==1))
 		I = 2*4;
 	if ((I==0)&&(State->Type==4))
