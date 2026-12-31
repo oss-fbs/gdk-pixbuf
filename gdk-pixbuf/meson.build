@@ -58,6 +58,23 @@ loaders = {
     'sources': [ 'io-qtif.c' ],
     'enabled': enabled_loaders.contains('qtif'),
   },
+  'webp': {
+    'sources': [ 'io-webp.c' ],
+    'enabled': enabled_loaders.contains('webp'),
+    'dependencies': webp_loader_deps,
+  },
+  'avif': {
+    'sources': [ 'io-avif.c' ],
+    'enabled': enabled_loaders.contains('avif'),
+    'dependencies': avif_loader_deps,
+    'build_rpath': avif_libdir,
+  },
+  'svg': {
+    'sources': [ 'io-svg.c' ],
+    'enabled': enabled_loaders.contains('svg'),
+    'dependencies': svg_loader_deps,
+    'build_rpath': rsvg_libdir,
+  },
 }
 
 gdk_pixbuf_inc = include_directories('.')
@@ -151,6 +168,7 @@ foreach name, loader: loaders
   sources = loader.get('sources', [])
   cond = loader.get('enabled', true)
   cflags = loader.get('c_args', [])
+  loader_deps = loader.get('dependencies', [])
 
   if cond and (builtin_loaders.contains(name) or builtin_all_loaders)
     cflag_for_included_loader = ['-DINCLUDE_@0@'.format(name)]
@@ -159,7 +177,7 @@ foreach name, loader: loaders
     mod = static_library('staticpixbufloader-@0@'.format(name),
                          sources,
                          gdkpixbuf_enum_h,
-                         dependencies: loaders_deps + gdk_pixbuf_deps,
+                         dependencies: loaders_deps + loader_deps + gdk_pixbuf_deps,
                          include_directories: [ root_inc, gdk_pixbuf_inc ],
                          c_args: common_cflags + gdk_pixbuf_cflags + cflags + cflag_for_included_loader)
 
@@ -349,6 +367,7 @@ foreach name, loader: loaders
   sources = loader.get('sources', [])
   cond = loader.get('enabled', true)
   cflags = loader.get('c_args', [])
+  loader_deps = loader.get('dependencies', [])
   name_suffix = []
 
   # FIXME: workaround for https://gitlab.gnome.org/GNOME/glib/issues/1413
@@ -357,15 +376,24 @@ foreach name, loader: loaders
   endif
 
   if cond and not (builtin_loaders.contains(name) or builtin_all_loaders)
+    mod_kwargs = {
+      'dependencies': loaders_deps + loader_deps + gdk_pixbuf_deps + [ gdkpixbuf_dep ],
+      'include_directories': [ root_inc, gdk_pixbuf_inc ],
+      'c_args': common_cflags + gdk_pixbuf_cflags + cflags,
+      'name_suffix': name_suffix,
+      'install': true,
+      'install_dir': gdk_pixbuf_loaderdir,
+    }
+    # Private libavif and librsvg live outside the system libdir.
+    rpath = loader.get('build_rpath', '')
+    if rpath != ''
+      mod_kwargs += { 'build_rpath': rpath, 'install_rpath': rpath }
+    endif
+
     mod = shared_module('pixbufloader-@0@'.format(name),
                         sources,
                         gdkpixbuf_enum_h,
-                        dependencies: loaders_deps + gdk_pixbuf_deps + [ gdkpixbuf_dep ],
-                        include_directories: [ root_inc, gdk_pixbuf_inc ],
-                        c_args: common_cflags + gdk_pixbuf_cflags + cflags,
-                        name_suffix: name_suffix,
-                        install: true,
-                        install_dir: gdk_pixbuf_loaderdir)
+                        kwargs: mod_kwargs)
 
     # We need the path to build loaders.cache for tests
     dynamic_loaders += mod.full_path()
@@ -416,6 +444,17 @@ foreach bin: gdkpixbuf_bin
 endforeach
 
 if not meson.is_cross_build()
+  # query-loaders dlopens every module. libavif and librsvg are outside
+  # the default linker path; the module rpath covers this, and the env
+  # is a second copy of the same directories.
+  loader_env = environment()
+  if avif_libdir != ''
+    loader_env.prepend('LD_LIBRARY_PATH', avif_libdir)
+  endif
+  if rsvg_libdir != ''
+    loader_env.prepend('LD_LIBRARY_PATH', rsvg_libdir)
+  endif
+
   # The 'loaders.cache' used for testing, so we don't accidentally
   # load the installed cache; we always build it by default
   loaders_cache = custom_target('loaders.cache',
@@ -426,6 +465,7 @@ if not meson.is_cross_build()
                                   dynamic_loaders.length() > 0 ? dynamic_loaders : '',
                                 ],
                                 depends: dynamic_loaders_dep,
+                                env: loader_env,
                                 build_by_default: true)
   loaders_dep = declare_dependency(sources: [ loaders_cache ])
 else

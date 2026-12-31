@@ -26,10 +26,22 @@ option('others',
        description: 'Enable other in-tree C loaders (ani, bmp, icns, ico, pnm, qtif, tga, xbm, xpm)',
        type: 'feature',
        value: 'enabled')
+option('webp',
+       description: 'Enable WebP loader (requires libwebp and libwebpdemux). Optional. libwebpmux is required to build the animation test.',
+       type: 'feature',
+       value: 'auto')
+option('avif',
+       description: 'Enable AVIF loader (requires libavif built with dav1d and/or libaom, not rav1e). Optional.',
+       type: 'feature',
+       value: 'auto')
+option('svg',
+       description: 'Enable SVG loader (requires pure-C librsvg >= 2.63, for example oss-fbs/librsvg). Optional. System librsvg 2.60 is Rust and is rejected by the version check.',
+       type: 'feature',
+       value: 'auto')
 option('builtin_loaders',
        description: 'Comma-separated list of loaders to build into gdk-pixbuf',
        type: 'array',
-       choices: ['default', 'all', 'none', 'windows', 'png', 'bmp', 'gif', 'ico', 'ani', 'jpeg', 'pnm', 'tiff', 'xpm', 'xbm', 'tga', 'icns', 'qtif', 'glycin'],
+       choices: ['default', 'all', 'none', 'windows', 'png', 'bmp', 'gif', 'ico', 'ani', 'jpeg', 'pnm', 'tiff', 'xpm', 'xbm', 'tga', 'icns', 'qtif', 'webp', 'avif', 'svg', 'glycin'],
        value: ['default'])
 option('gtk_doc',
        description: 'Whether to generate the API reference',

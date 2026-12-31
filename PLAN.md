@@ -1,6 +1,43 @@
 # Plan: pure-C gdk-pixbuf, without glycin
 
-Planning only. No new loader is implemented here.
+Status of branch `pure-c` after the loader round. `./build-pure-c.sh` then `meson test -C build` is 28/28. The library and the loader modules do not NEEDED glycin, a Rust runtime, rav1e, SVT-AV1, or libgav1.
+
+## Decisions
+
+- C only. No Rust, and no glycin at build or runtime.
+- No sandboxing inside the library. Bound allocations, soft-fail with `GError`, and keep the parsers tight. Callers may sandbox the process if they want. A shared decode-size budget is the in-library stand-in for glycin's bubblewrap limit. It is not implemented yet. WebP and AVIF carry their own caps until then.
+- Never install into the live system prefix. `./build-pure-c.sh` stages this library in `./prefix` and private dependencies in `./deps/prefix`.
+- Preserve the public C API and ABI: soname `libgdk_pixbuf-2.0.so.0`, binary version 2.10.0, loader directory `gdk-pixbuf-2.0/2.10.0`.
+
+## Done in this round
+
+- **CVE-2026-16768.** Ported, not cherry-picked. Upstream `2663fccc4` (Adrian Vovk, unmerged, branch `avovk/cve-2026-16768`) clamps a bad 4-bit or 8-bit palette index to 0. That still reads one entry past `HeaderBuf` when the palette is empty. This tree paints opaque black and does not index an empty palette. In-range indices, and out-of-range indices when at least one color is stored, match that clamp. Regression test: `tests/pixbuf-ico-palette.c`. Noted in `NEWS`.
+- **XPM.** The extension list is `xpm` again, so `.xpm` files are found by name. The module name stays `legacy-xpm` because `gdk_pixbuf_new_from_xpm_data` looks that name up.
+- **JPEG save.** `x-dpi` and `y-dpi` are advertised, as in the glycin JPEG module. The writer still stores a density only when both values are in 1–65535. That part was already implemented.
+- **SVG and SVGZ.** `gdk-pixbuf/io-svg.c` links oss-fbs librsvg 2.63.5 (commit `f14ec1f`), built as C against this fork and installed under `./deps/prefix`. The module sets `GDK_PIXBUF_FORMAT_SCALABLE` and the same mime types as the glycin SVG module. The library is LGPL-2.0-or-later. The GPL-2.0-only tools are not installed. `RSVG_HANDLE_FLAG_UNLIMITED` is not set. librsvg's `RUNPATH` is `./prefix/lib/x86_64-linux-gnu`, so its `libgdk_pixbuf-2.0.so.0` is this fork's staging build. Pango pulls HarfBuzz for text. On this machine `libharfbuzz.so.0` does not NEEDED `libstdc++`. Distro libtiff still pulls Lerc, which does.
+- **WebP.** Load, lossless save with no options, and animation with per-frame delays, via system libwebp and libwebpdemux. `libwebpmux` is used by the test only. A finite WebP loop count is not honored. The animation always loops.
+- **AVIF.** Load of the first frame, and save with `quality` 0–100, via private libavif 1.2.1. Codecs are system dav1d and libaom. rav1e, SVT-AV1, and libgav1 are off. The distro `libavif.so.16` is the same soname and must not be linked: its NEEDED list includes those encoders. Quality 100 uses an identity matrix and full range. The test checks an exact 8-bit RGBA round-trip. Animation is not implemented.
+
+Meson features `webp`, `avif`, and `svg` default to `auto`. `./build-pure-c.sh` passes `enabled`. `-Dwebp=disabled`, `-Davif=disabled`, or `-Dsvg=disabled` leaves one out. Meson copies `PKG_CONFIG_PATH` into `pkg_config_path` only on the first setup of a build directory, so the script passes `-Dpkg_config_path` with `./deps/prefix` first. A reconfigure without that option selects Debian librsvg 2.60 (Rust) and the distro libavif.
+
+oss-fbs librsvg's generated Makefile lists `dist-hook` ahead of `all`. The script runs `make all`, then installs only the library, headers, and the pkg-config file.
+
+## Still out of scope
+
+HEIC / HEIF, JPEG XL, QOI, OpenEXR, DDS, camera RAW, JPEG 2000, and Radiance. Do not add them until a later task says so. Do not add GIF save.
+
+## Next
+
+1. One shared decode-size budget for every loader (width, height, and decoded bytes), soft-failing with `GError`. The caps inside the WebP and AVIF loaders are not that helper.
+2. A second build directory with ASan and UBSan (`-Db_sanitize=address,undefined`). Not run this round.
+3. Pixel comparison against a glycin-enabled gdk-pixbuf for PNG, JPEG, GIF (delay and disposal), TIFF, BMP, ICO, XPM, XBM, PNM, TGA, WebP, AVIF, and SVG at a requested size, plus Exif orientation, ICC, and DPI. Record mismatches. Do not change a C loader just to hide one.
+4. `abidiff` the shared library, then delete the unbuilt `io-glycin-*.c` sources. SVG, WebP, and AVIF are in, which was the precondition. Do the ABI check first.
+5. AVIF animation, and honoring a finite WebP loop count. Glycin exposes both. This AVIF loader returns the first frame.
+6. Fuzz targets, one per loader, after the shared budget exists.
+
+## Survey
+
+The matrix and the behavior notes below are the survey these decisions were made from. Where they disagree with the status section, the status section is current.
 
 Sources for the matrix and the behavior notes:
 
@@ -12,15 +49,17 @@ Sources for the matrix and the behavior notes:
 
 ## Priority
 
-1. **Keep the ABI and take C security fixes.** Do this before any new format.
-2. **Repair small gaps in loaders we already build** (XPM file association, JPEG save DPI).
-3. **SVG**, using the pure-C librsvg from oss-fbs, as an external gdk-pixbuf module.
-4. **WebP, then AVIF**, the formats glycin-enabled gdk-pixbuf actually saves as well as loads.
-5. **HEIF and JPEG XL load**, accepting a C++ library if no C decoder is good enough. Do not take a Rust decoder.
-6. **QOI**, a small C loader. **OpenEXR** and **DDS** only after the formats above.
+Items 1–4 are done. See "Done in this round" and "Next".
+
+1. **Keep the ABI and take C security fixes.** Done for the two cherry-picks already on the branch and for CVE-2026-16768.
+2. **Repair small gaps in loaders we already build** (XPM file association, JPEG save DPI). Done.
+3. **SVG**, using the pure-C librsvg from oss-fbs. Done, as an in-tree module linked to a private librsvg, not as a copy of that project's loader package.
+4. **WebP, then AVIF.** Done for load and save. WebP animation is in. AVIF animation is not.
+5. **HEIF and JPEG XL load**, accepting a C++ library if no C decoder is good enough. Do not take a Rust decoder. Out of scope until a later task.
+6. **QOI**, a small C loader. **OpenEXR** and **DDS** only after the formats above. Out of scope until a later task.
 7. **Leave camera RAW, JPEG 2000, and Radiance** out. Gdk-pixbuf's glycin path does not usefully expose them.
-8. **Delete the unbuilt glycin sources** once the replacements we commit to are tested.
-9. **Sanitizers, fuzzing, and a parity corpus** run alongside 4–8, not after them.
+8. **Delete the unbuilt glycin sources** after `abidiff`. The replacements this plan committed to are tested. The deletion is the next cleanup, not this round.
+9. **Sanitizers, fuzzing, and a parity corpus.** Not run. Do these next, starting with ASan/UBSan and the pixel comparison.
 
 ## 1. Format matrix
 
@@ -29,21 +68,21 @@ Load / save / animation, as gdk-pixbuf exposes them. Animation means a `GdkPixbu
 | Format | In-tree C | Gdk-pixbuf via glycin | Notes |
 | --- | --- | --- | --- |
 | PNG | Load, save, no animation | Load, save, animation if the frame delay is non-zero | Save options match: `compression`, `icc-profile`, `x-dpi`, `y-dpi`, `tEXt::*`. C does not decode APNG as animation. |
-| JPEG | Load, save, n/a | Load, save, n/a | C save accepts `quality` and `icc-profile` only. Glycin save also accepts `x-dpi` and `y-dpi`. |
+| JPEG | Load, save, n/a | Load, save, n/a | C save accepts `quality`, `icc-profile`, `x-dpi`, and `y-dpi`. Density is written only when both DPI values are in range. |
 | TIFF | Load, save, no animation | Load, save, generic only | C save also accepts `bits-per-sample` and `compression`, which the glycin module does not advertise. C load sets `multipage`, `bits-per-sample`, `compression`. |
 | GIF | Load, no save, animation | Load, no save, generic animation | Glycin's own creator can encode GIF. The gdk-pixbuf module is not `GDK_PIXBUF_FORMAT_WRITABLE`. Do not add GIF save for parity. |
 | BMP | Load, save | Load, save | Neither module advertises save options. |
 | ICO and CUR | Load, save | Load, save | Both advertise `.ico` and `.cur`. C save accepts `depth`, `x_hot`, `y_hot`. The glycin module accepts no save options. |
 | ANI | Load, animation through the incremental callback | Not a gdk-pixbuf glycin module | Keep the C loader. |
 | XBM | Load | Load | C sets `x_hot` / `y_hot`. |
-| XPM | Load by signature only | Load, extension `.xpm`, format name `xpm` | C format name is `legacy-xpm` and the extension list is empty. See priority 2. |
+| XPM | Load, extension `.xpm` | Load, extension `.xpm`, format name `xpm` | C format name stays `legacy-xpm` so `gdk_pixbuf_new_from_xpm_data` keeps working. |
 | PNM (pbm, pgm, ppm) | Load | Load | Neither gdk-pixbuf module is writable. |
 | TGA | Load | Load | Glycin can encode TGA. The gdk-pixbuf module is not writable. |
 | ICNS | Load | No | Keep the C loader. `fill_info` says `"GPL"`; the file header is LGPL-2.1-or-later, same as the library. |
 | QTIF | Load | No | Keep the C loader. |
-| SVG and SVGZ | No | Load, `GDK_PIXBUF_FORMAT_SCALABLE`, no save | Intended replacement is oss-fbs librsvg. Its loader sets the same flag, mime types, and extensions (`svg`, `svgz`, `svg.gz`). |
-| WebP | No | Load, save, generic animation | Save accepts no options. |
-| AVIF | No | Load, save (`quality`), generic animation | Glycin's libheif loader reports AVIF animation. |
+| SVG and SVGZ | Load, `GDK_PIXBUF_FORMAT_SCALABLE`, no save | Load, `GDK_PIXBUF_FORMAT_SCALABLE`, no save | In-tree module linked to oss-fbs librsvg 2.63.5. Same flag, mime types, and extensions (`svg`, `svgz`, `svg.gz`). |
+| WebP | Load, lossless save, animation | Load, save, generic animation | Save accepts no options. Finite loop counts are not honored. |
+| AVIF | Load first frame, save (`quality`) | Load, save (`quality`), generic animation | Animation is still a gap. Private libavif, dav1d, and libaom. No rav1e. |
 | HEIC / HEIF | No | Load only | Module name `heic`. Not writable in gdk-pixbuf. |
 | JPEG XL | No | Load only | Not writable in gdk-pixbuf. Glycin's JXL *editor* is GPL-3.0-or-later and is a separate binary. |
 | QOI | No | Load only | |
@@ -85,7 +124,7 @@ The C loaders:
 
 Keep the C behavior where it is richer (ICC option, TIFF extra tags, ICO hot-spot save options). Do not drop ICC to imitate the glycin wrapper.
 
-The one real save gap in a loader we already ship: JPEG save must accept `x-dpi` and `y-dpi`, as `io-glycin-jpeg.c` does. PNG and TIFF already accept them.
+JPEG save now accepts `x-dpi` and `y-dpi`, as `io-glycin-jpeg.c` does. PNG and TIFF already accepted them. The JPEG writer stores a density only when both options are in 1–65535.
 
 CICP and XMP exist in glycin's decoders. The gdk-pixbuf wrapper does not apply CICP and only forwards whatever metadata keys the glycin API returns. The key names were not executed against glycin in this work. Do not invent a new pixbuf option for CICP unless a parity test shows a visible mismatch.
 
@@ -125,21 +164,25 @@ Already on `pure-c`, cherry-picked from master:
 - JPEG: zero `icc_profile_size` and `icc_profile_size_allocated` when the profile buffer is freed on the error path (`efe658674`).
 - `gdk_pixbuf_constructed`: compute the byte size with `gsize`, not `gint` (`7c399d4d5`).
 
-Not applied, and not on master or 2.44.8 at the time of this clone:
+Applied on `pure-c` as a port, not a cherry-pick. See "Done in this round".
 
-- **CVE-2026-16768**, ICO palette index not checked against the palette size. Branch `avovk/cve-2026-16768`, commit `2663fccc4`, "ico: Protect against out-of-bounds palette index", closes upstream issue 302. Read the 23-line change, add a regression test if the commit does not include one, then cherry-pick. It is a heap over-read in a loader this fork enables.
+- **CVE-2026-16768**, ICO palette index not checked against the palette size. Branch `avovk/cve-2026-16768`, commit `2663fccc4`, "ico: Protect against out-of-bounds palette index", closes upstream issue 302. The commit does not include a test. The port adds `tests/pixbuf-ico-palette.c` and refuses to index an empty palette, which the upstream clamp still does.
 
 Do not merge glycin-only commits. Do read them when they describe orientation, DPI, animation delay, or save options.
 
 ### P1. Gaps in loaders that already build
 
-- **XPM files.** `io-xpm.c` still recognizes `/* XPM */` and `image/x-xpixmap`, but `extensions` is `{ NULL }` and `info->name` is `legacy-xpm`. Upstream did that so that glycin's module would own `.xpm` files, and the old code would serve only `gdk_pixbuf_new_from_xpm_data` (NEWS 2.44.6). With glycin disabled, extension lookup does not find this loader. Put `xpm` back in the extension list. Keep the module findable as `legacy-xpm` for `gdk_pixbuf_new_from_xpm_data`, or update that one call site in the same change. Add a test that loads a `.xpm` file and a test that loads inline XPM data.
-- **JPEG save DPI.** Accept `x-dpi` and `y-dpi` in `gdk_pixbuf__jpeg_is_save_option_supported` and write them, matching `io-glycin-jpeg.c`. Cover it in `pixbuf-save` or `pixbuf-dpi`.
-- Leave TIFF's extra save options and the ICO `depth` / hot-spot options in place. They are a superset of the glycin modules.
+Done.
+
+- **XPM files.** `extensions` is `{ "xpm", NULL }` again. `info->name` stays `legacy-xpm`. Upstream emptied the extension list so glycin would own `.xpm` files and the old code would serve only `gdk_pixbuf_new_from_xpm_data` (NEWS 2.44.6). `tests/pixbuf-xpm.c` loads a `.xpm` file and inline XPM data.
+- **JPEG save DPI.** `gdk_pixbuf__jpeg_is_save_option_supported` accepts `x-dpi` and `y-dpi`. The writer already stored them. Covered by `tests/pixbuf-save.c`.
+- TIFF's extra save options and the ICO `depth` / hot-spot options stay. They are a superset of the glycin modules.
 
 ### P2. SVG via oss-fbs librsvg
 
-Use [https://github.com/oss-fbs/librsvg](https://github.com/oss-fbs/librsvg) (version called out in its README at the time of writing: 2.63.5). Do not write a new SVG parser, and do not link GNOME librsvg (that stack is Rust).
+Done. The module is `gdk-pixbuf/io-svg.c`. The library build is oss-fbs librsvg 2.63.5 in `./deps`, configured with `--disable-pixbuf-loader --disable-avif` so it does not install its own loader and does not link the distro libavif. `make all` is required. Bare `make` runs `dist-hook` and fails. Only `install-libLTLIBRARIES`, `install-pkgconfigDATA`, and `install-librsvgincHEADERS` are installed.
+
+Use [https://github.com/oss-fbs/librsvg](https://github.com/oss-fbs/librsvg) (2.63.5). Do not write a new SVG parser, and do not link GNOME librsvg (that stack is Rust).
 
 Verified from that tree:
 
@@ -153,16 +196,18 @@ Verified from that tree:
 - Raster decoders inside SVG are individually disable-able: libpng, libjpeg, giflib, libwebp, an in-tree BMP decoder, optional libavif. Build libavif without rav1e. Rav1e is Rust.
 - Limits are documented (`RSVG_HANDLE_FLAG_UNLIMITED` raises only the decoded-pixel and `data:` URI caps). Keep the default limits for untrusted SVG.
 
-Integration work when this is implemented: build oss-fbs librsvg against this gdk-pixbuf, install its loader into this tree's module directory, and test SVG, SVGZ, a sized load, and an `<image>` that points at PNG and JPEG. Pango pulls HarfBuzz for text. HarfBuzz is C++. That is a transitive C++ dependency of text in SVG, not of the librsvg sources. Flag it in the build notes. Do not treat it as a reason to skip SVG.
+Integration that landed: librsvg is built against the staged gdk-pixbuf (`./prefix`), and this tree's loader links that librsvg. `tests/pixbuf-svg.c` covers SVG, SVGZ, and a sized load. An `<image>` that points at PNG or JPEG is not in the test yet. Nested images inside SVG go through whichever `libgdk_pixbuf-2.0.so.0` is already mapped. librsvg's RUNPATH points at the staged library, which was installed before SVG was enabled, so a process that has not already loaded the build-tree soname will decode those images without the SVG module. Pango pulls HarfBuzz for text. HarfBuzz's sources are C++. On the machine used for this build, `libharfbuzz.so.0` does not NEEDED `libstdc++`. That is a property of the distro package, not a reason to skip SVG. Distro libtiff's Lerc dependency still pulls `libstdc++` into the TIFF loader's process.
 
 ### P3. Formats gdk-pixbuf exposes only through glycin
+
+WebP and AVIF from this table are done. The rows under them are still out of scope.
 
 Prefer an existing external C gdk-pixbuf module when it matches the flags above. Otherwise write a thin in-tree module. Dependencies must be C, or an explicitly accepted C++ library with a C API. No Rust crate, including the ones glycin uses (`png`, `gif`, `zune-jpeg`, `jxl`, `image`, `image-webp`, `qoi`, `exr`, `hayro-jpeg2000`, `libopenraw`).
 
 | Order | Format | Suggested library | Language and license | Flags |
 | --- | --- | --- | --- | --- |
-| 1 | WebP load, save, animation | libwebp, and evaluate `webp-pixbuf-loader` | libwebp is C, BSD-3-Clause. `webp-pixbuf-loader` is C, LGPL-2.0-or-later (Debian `LICENSE.LGPL-2`). | Glycin's gdk-pixbuf module saves with no options and animates when the frame delay is non-zero. Whether `webp-pixbuf-loader` does animation and save was not read. If it does not, write an in-tree module on libwebp (`libwebp` demux for animation) instead of shipping a partial loader. |
-| 2 | AVIF load and save (`quality`) | libavif, which already ships `contrib/gdk-pixbuf/loader.c` | C, BSD-2-Clause for libavif and that loader. Decode with dav1d (C, BSD-2-Clause). Encode with libaom (C, BSD-2-Clause). | Do not enable rav1e (Rust) or SVT-AV1 (C++). Animation support of the contrib loader was not read past `fill_info` (`WRITABLE \| THREADSAFE`). Confirm animation and incremental load before calling it done. |
+| 1 | WebP load, save, animation | libwebp. Done in-tree (`io-webp.c`), not `webp-pixbuf-loader` | libwebp is C, BSD-3-Clause. | Save has no options and is lossless. Animation uses a `GdkPixbufAnimation` subclass and per-frame delays. The loader does not honor a finite loop count. Caps: dimension ≤ 16383, decoded bytes ≤ 1 GiB, input ≤ 256 MiB, frames ≤ 4096. |
+| 2 | AVIF load and save (`quality`) | Private libavif 1.2.1. Done in-tree (`io-avif.c`). The contrib loader was not used | C, BSD-2-Clause. Decode with dav1d. Encode with libaom. | rav1e, SVT-AV1, and libgav1 are off. `AVIF_LIBYUV=OFF` still compiles some in-tree libyuv C files into `libavif.so`. They are not a separate C++ library, and `libavif.so` does not NEEDED `libstdc++` or `libyuv`. First frame only. Animation is open. Caps: dimension ≤ 32767, decoded bytes ≤ 1 GiB, input ≤ 256 MiB. |
 | 3 | HEIC / HEIF load only | libheif C API, HEVC via libde265 | **C++** libraries with a C API. LGPL-3.0 for both, as published by those projects. Confirm the license text when adopting. | No pure-C HEVC decoder is identified here. This is the first format that requires accepting C++. Disable rav1e, x265 (GPL), and any Rust plugin. Skip HEIC rather than pull those in. Save is not required: the gdk-pixbuf module is not writable. |
 | 4 | JPEG XL load only | libjxl C API | **C++**, BSD-3-Clause. Highway (SIMD) is C++, Apache-2.0 OR BSD-3-Clause. | Do not use the Rust `jxl` crate, and do not build glycin's GPL-3.0-or-later JXL editor. Save is not required. |
 | 5 | QOI load | The reference `qoi.h` decoder, vendored | C. The upstream header is MIT. Confirm the comment in the file when vendoring. | Small enough to live in-tree. No save. The gdk-pixbuf glycin module has an empty signature, so sniffing is mime and extension. |
@@ -176,7 +221,7 @@ System libtiff on the machine used for the first build links libwebp, libzstd, l
 
 ### P4. Remove glycin code
 
-The sources are still in the tree and are not compiled when glycin is disabled. Leave them until the SVG loader and the WebP loader are in and tested, so behavior can still be read from `io-glycin-utils.c`.
+The sources are still in the tree and are not compiled when glycin is disabled. SVG, WebP, and AVIF are in and tested, so the old "wait until those loaders exist" condition is met. Do not delete them until `abidiff` has been run against the library from this round. Keep `io-glycin-utils.c` readable until the pixel comparison in "Next" is done or explicitly dropped.
 
 Then delete:
 
@@ -191,7 +236,7 @@ After deletion, `abidiff` the shared library against the pre-deletion build and 
 
 ### P5. Hardening, sanitizers, fuzzing, parity tests
 
-- **Budget.** One helper used by every loader: reject width, height, or `width * height * channels` above a documented cap before allocating. Start from the JPEG 1 GiB ceiling and the dimension checks already in TIFF, BMP, and ICO. Make the failure a `GDK_PIXBUF_ERROR_INSUFFICIENT_MEMORY` or `CORRUPT_IMAGE`, consistent with the loader that already fails that way. This is not a sandbox. Say so in comments and in the README note if one is added.
+- **Budget.** One helper used by every loader: reject width, height, or `width * height * channels` above a documented cap before allocating. Start from the JPEG 1 GiB ceiling and the dimension checks already in TIFF, BMP, and ICO. Make the failure a `GDK_PIXBUF_ERROR_INSUFFICIENT_MEMORY` or `CORRUPT_IMAGE`, consistent with the loader that already fails that way. This is not a sandbox. The decision is recorded at the top of this file: the library does not sandbox, and callers may. WebP and AVIF each enforce a local cap today. That is not the shared helper.
 - **Sanitizers.** A second build directory, not the default `build/`:
 
   ```sh
@@ -202,7 +247,7 @@ After deletion, `abidiff` the shared library against the pre-deletion build and 
   meson compile -C build-san && meson test -C build-san
   ```
 
-  Not run for this plan.
+  Not run this round. The command above also needs `-Dwebp=enabled -Davif=enabled -Dsvg=enabled` and the same `-Dpkg_config_path` as `./build-pure-c.sh`, or the sanitizer build will miss the new loaders or pick up the distro librsvg.
 
 - **Fuzz.** There is no in-tree fuzz target today. Add one `LLVMFuzzerTestOneInput` per loader that feeds `load_increment` and then `stop_load`, with a tight allocation cap. The existing `pixbuf-fail` and `pixbuf-randomly-modified` tests stay. oss-fbs librsvg has its own `fuzz-css`, `fuzz-afl`, and `fuzz-bmp` targets. Those stay in that project. Wire them only if we vendor that tree.
 - **Parity corpus.** Not run, because glycin is not installed here and was not built. When a glycin-enabled gdk-pixbuf 2.44.x can be run read-only beside this fork, compare: PNG, JPEG, GIF (including delay and disposal), TIFF, BMP, ICO, XPM, XBM, PNM, TGA, WebP, AVIF, SVG at a requested size, a file with an Exif orientation other than 1, a file with an ICC profile, and DPI. Compare dimensions, the `orientation` / `icc-profile` / `x-dpi` / `y-dpi` options, and pixels. Allow a documented tolerance only where a decoder is known to differ (JPEG IDCT, SVG text rasterization). Record mismatches instead of silently changing the C loader.
@@ -221,15 +266,20 @@ On a fetch:
 
 ## Unverified
 
-Not executed or not fully read. Do not treat these as measured.
+Not executed, or not fully read. Do not treat these as measured.
 
-- Pixel equality against a glycin-enabled gdk-pixbuf. No such binary was built.
+- Pixel equality against a glycin-enabled gdk-pixbuf. No such binary was built. The new tests check this fork against itself (JPEG DPI round-trip, WebP lossless round-trip, AVIF quality-100 round-trip, SVG red pixel, ICO clamped palette color, XPM file and inline data).
 - The strings inside `gly_image_get_metadata_keys()` (XMP packet versus a parsed key, and whether ICC ever appears there).
 - Decoded pixels when the file has CICP data and transformations are left off, which is what the gdk-pixbuf glycin wrapper does.
-- Animation and incremental behavior of libavif's `contrib/gdk-pixbuf` loader, and of `webp-pixbuf-loader`.
 - How glycin turns OpenEXR and high-bit-depth TIFF into 8-bit GdkPixbuf samples.
 - The correct DDS mime type in shared-mime-info.
-- A line-by-line review of the unmerged CVE-2026-16768 patch. Only the commit message and diff stat were read.
-- Current libheif and libde265 license files, and whether this machine's Pango is linked to HarfBuzz. Both are expected (LGPL-3.0, and HarfBuzz as C++) and must be confirmed when those dependencies are added.
+- Current libheif and libde265 license files. Confirm them if those formats are adopted. HarfBuzz is on the SVG link line through Pango. This machine's `libharfbuzz.so.0` NEEDs glib, freetype, graphite2, libm, and libc. It does not NEEDED `libstdc++`.
 - The `qoi.h` license comment, at the moment it is vendored.
 - Whether any glycin release newer than the README fetched for this plan added ICNS, ANI, or QTIF. Gdk-pixbuf 2.44.8 and master `f46494e2c` do not have modules for them.
+- An SVG `<image>` that points at PNG or JPEG. The loader can render a plain SVG and an SVGZ. Nested images were not exercised.
+
+Verified this round, so they are no longer open questions:
+
+- The CVE-2026-16768 patch was read line by line. The port differs where the upstream clamp indexes an empty palette.
+- libavif's contrib loader and `webp-pixbuf-loader` were not adopted. The in-tree modules are what the tests run.
+- Private libavif's NEEDED list is libm, libdav1d, libaom, and libc. oss-fbs librsvg has no `rustc` or `rust_eh_personality` strings.

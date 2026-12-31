@@ -720,6 +720,49 @@ OneLine16 (struct ico_progressive_state *context)
 }
 
 
+/* CVE-2026-16768: a palette index past the colors that were actually stored
+ * used to read off the end of HeaderBuf. Palette entries are B,G,R,reserved
+ * and sit immediately after the BITMAPINFOHEADER. HeaderSize covers
+ * DIBoffset + INFOHEADER_SIZE + those bytes.
+ *
+ * Clamping an out-of-range index to 0 matches the unmerged upstream fix
+ * (2663fccc4) when the palette has at least one entry. An empty or truncated
+ * palette must not be indexed either: index 0 would still read one entry
+ * past the header. That case is painted opaque black and does not touch
+ * HeaderBuf.
+ */
+static void
+ico_palette_color (const struct ico_progressive_state *context,
+		   guint idx,
+		   guchar *r,
+		   guchar *g,
+		   guchar *b)
+{
+	gint palette_bytes;
+	gint palette_size;
+	const guchar *entry;
+
+	*r = *g = *b = 0;
+
+	if (context->HeaderBuf == NULL || context->HeaderSize < 0)
+		return;
+	if ((guint) context->HeaderSize < context->DIBoffset + INFOHEADER_SIZE)
+		return;
+
+	palette_bytes = context->HeaderSize - (gint) context->DIBoffset - INFOHEADER_SIZE;
+	if (palette_bytes < 4)
+		return;
+
+	palette_size = palette_bytes / 4;
+	if (idx >= (guint) palette_size)
+		idx = 0;
+
+	entry = context->HeaderBuf + context->DIBoffset + INFOHEADER_SIZE + (4 * idx);
+	*b = entry[0];
+	*g = entry[1];
+	*r = entry[2];
+}
+
 static void OneLine8(struct ico_progressive_state *context)
 {
 	gint X;
@@ -734,13 +777,13 @@ static void OneLine8(struct ico_progressive_state *context)
 		Pixels = (gdk_pixbuf_get_pixels (context->pixbuf) +
 			  rowstride * context->Lines);
 	while (X < context->Header.width) {
+		guchar r, g, b;
+
+		ico_palette_color (context, context->LineBuf[X], &r, &g, &b);
 		/* The joys of having a BGR byteorder */
-		Pixels[X * 4 + 0] =
-		    context->HeaderBuf[4 * context->LineBuf[X] + INFOHEADER_SIZE + 2 + context->DIBoffset];
-		Pixels[X * 4 + 1] =
-		    context->HeaderBuf[4 * context->LineBuf[X] + INFOHEADER_SIZE + 1 +context->DIBoffset];
-		Pixels[X * 4 + 2] =
-		    context->HeaderBuf[4 * context->LineBuf[X] + INFOHEADER_SIZE +context->DIBoffset];
+		Pixels[X * 4 + 0] = r;
+		Pixels[X * 4 + 1] = g;
+		Pixels[X * 4 + 2] = b;
 		Pixels[X * 4 + 3] = 0xff;
 		X++;
 	}
@@ -761,25 +804,22 @@ static void OneLine4(struct ico_progressive_state *context)
 	
 	while (X < context->Header.width) {
 		guchar Pix;
-		
-		Pix = context->LineBuf[X/2];
+		guchar r, g, b;
 
-		Pixels[X * 4 + 0] =
-		    context->HeaderBuf[4 * (Pix>>4) + INFOHEADER_SIZE + 2 + context->DIBoffset];
-		Pixels[X * 4 + 1] =
-		    context->HeaderBuf[4 * (Pix>>4) + INFOHEADER_SIZE + 1 +context->DIBoffset];
-		Pixels[X * 4 + 2] =
-		    context->HeaderBuf[4 * (Pix>>4) + INFOHEADER_SIZE + context->DIBoffset];
+		Pix = context->LineBuf[X/2];
+		ico_palette_color (context, Pix >> 4, &r, &g, &b);
+
+		Pixels[X * 4 + 0] = r;
+		Pixels[X * 4 + 1] = g;
+		Pixels[X * 4 + 2] = b;
 		Pixels[X * 4 + 3] = 0xff;
 		X++;
-		if (X<context->Header.width) { 
+		if (X<context->Header.width) {
 			/* Handle the other 4 bit pixel only when there is one */
-			Pixels[X * 4 + 0] =
-			    context->HeaderBuf[4 * (Pix&15) + INFOHEADER_SIZE + 2 + context->DIBoffset];
-			Pixels[X * 4 + 1] =
-			    context->HeaderBuf[4 * (Pix&15) + INFOHEADER_SIZE + 1 + context->DIBoffset];
-			Pixels[X * 4 + 2] =
-			    context->HeaderBuf[4 * (Pix&15) + INFOHEADER_SIZE + context->DIBoffset];
+			ico_palette_color (context, Pix & 15, &r, &g, &b);
+			Pixels[X * 4 + 0] = r;
+			Pixels[X * 4 + 1] = g;
+			Pixels[X * 4 + 2] = b;
 			Pixels[X * 4 + 3] = 0xff;
 			X++;
 		}
