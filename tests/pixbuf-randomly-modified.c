@@ -2,6 +2,7 @@
 /* GdkPixbuf library - test loaders
  *
  * Copyright (C) 2001 Søren Sandmann (sandmann@daimi.au.dk)
+ * Copyright (C) 2026 Randy Butler
  *
  * This program is free software; you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by

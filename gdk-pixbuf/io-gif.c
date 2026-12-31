@@ -3,6 +3,7 @@
  *
  * Copyright (C) 1999 Mark Crichton
  * Copyright (C) 1999 The Free Software Foundation
+ * Copyright (C) 2026 Randy Butler
  *
  * Authors: Jonathan Blandford <jrb@redhat.com>
  *          Adapted from the gimp gif filter written by Adam Moss <adam@gimp.org>

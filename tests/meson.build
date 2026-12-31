@@ -1,3 +1,7 @@
+# Copyright (C) 2026 Randy Butler
+# Licensed under the GNU Lesser General Public License version 2.1 or later.
+# See COPYING.
+
 # Resources contain PNG and BMP files, so we need these two loaders
 # enabled in order to build them
 # FIXME: On Windows glib-compile-resources will fail to execute

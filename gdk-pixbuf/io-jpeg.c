@@ -5,6 +5,7 @@
  * Copyright (C) 1999 The Free Software Foundation
  * 
  * Progressive loading code Copyright (C) 1999 Red Hat, Inc.
+ * Copyright (C) 2026 Randy Butler
  *
  * Authors: Michael Zucchi <zucchi@zedzone.mmc.com.au>
  *          Federico Mena-Quintero <federico@gimp.org>

@@ -3,6 +3,7 @@
  * GdkPixbuf itself.
  *
  * Copyright (C) 1999 The Free Software Foundation
+ * Copyright (C) 2026 Randy Butler
  *
  * Authors: Mark Crichton <crichton@gimp.org>
  *          Miguel de Icaza <miguel@gnu.org>

@@ -1,3 +1,7 @@
+# Copyright (C) 2026 Randy Butler
+# Licensed under the GNU Lesser General Public License version 2.1 or later.
+# See COPYING.
+
 project('gdk-pixbuf', 'c',
   version: '2.44.8',
   license: 'LGPL-2.1-or-later',
@@ -387,7 +391,7 @@ if not tiff_opt.disabled() and not native_windows_loaders
 endif
 
 # Optional C loaders. These are not added to loaders_deps, so png/jpeg/tiff
-# modules do not link them. build-pure-c.sh turns the features on.
+# modules do not link them. Turn the features on to build them.
 webp_dep = disabler()
 webpdemux_dep = disabler()
 webpmux_dep = disabler()

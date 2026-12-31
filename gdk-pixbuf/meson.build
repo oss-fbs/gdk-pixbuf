@@ -1,3 +1,7 @@
+# Copyright (C) 2026 Randy Butler
+# Licensed under the GNU Lesser General Public License version 2.1 or later.
+# See COPYING.
+
 subdir('pixops')
 
 # Loaders

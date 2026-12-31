@@ -1,6 +1,7 @@
 /* GdkPixbuf library - Main loading interface.
  *
  * Copyright (C) 1999 The Free Software Foundation
+ * Copyright (C) 2026 Randy Butler
  *
  * Authors: Miguel de Icaza <miguel@gnu.org>
  *          Federico Mena-Quintero <federico@gimp.org>

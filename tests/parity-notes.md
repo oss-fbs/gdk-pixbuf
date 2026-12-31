@@ -2,7 +2,7 @@
 
 Compared this fork's C loaders with a separate glycin-enabled gdk-pixbuf 2.44.8. The C loaders were not changed afterward. AVIF animation and finite WebP loop counts were not part of this pass.
 
-The comparison tree is `a separate checkout`. It is not part of this repository, and it is not installed into `/`, `/usr`, `./prefix`, or `./deps/prefix`.
+The comparison library was a separate checkout. It is not part of this repository, and it is not installed into `/`, `/usr`, `./prefix`, or `./deps/prefix`.
 
 ## Method
 
@@ -10,7 +10,7 @@ Two processes. The libraries share the soname `libgdk_pixbuf-2.0.so.0`, so they 
 
 | Side | Binary | What it links |
 | --- | --- | --- |
-| This fork | `build/gdk-pixbuf/libgdk_pixbuf-2.0.so.0` from `pure-c` at `48f242449` | In-tree C loaders. SVG uses oss-fbs librsvg 2.63.5. AVIF uses private libavif 1.2.1 with dav1d and libaom. |
+| This fork | `build/gdk-pixbuf/libgdk_pixbuf-2.0.so.0` at `48f242449` | In-tree C loaders. SVG uses oss-fbs librsvg 2.63.5. AVIF uses private libavif 1.2.1 with dav1d and libaom. |
 | Glycin | Upstream tag 2.44.8 (`0bd66153`), glycin enabled, in-tree PNG/JPEG/GIF/TIFF/other C loaders disabled. Run from that tree's `build/`, not from an install prefix. | glycin 2.2.beta (`cf6d31827fbb37c53a37441626318b136dfa070e`, `2.2.beta-6-gcf6d318`). Meson profile `dev`, LTO off. Loaders: `glycin-image-rs`, `glycin-svg` (Debian librsvg 2.60.0), `glycin-heif` (libheif 1.23.7) for AVIF. |
 
 Each process had its own `GDK_PIXBUF_MODULE_FILE` and `GDK_PIXBUF_MODULEDIR`. `LD_PRELOAD` was unset. The glycin process also had `GLYCIN_DATA_DIR` pointed at that tree's staged `share` directory, where `glycin-loaders/2+/conf.d` lives. Without that variable glycin reports that no loaders are configured.

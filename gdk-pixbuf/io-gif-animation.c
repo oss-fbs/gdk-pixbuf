@@ -2,6 +2,7 @@
 /* GdkPixbuf library - animated gif support
  *
  * Copyright (C) 1999 The Free Software Foundation
+ * Copyright (C) 2026 Randy Butler
  *
  * Authors: Jonathan Blandford <jrb@redhat.com>
  *          Havoc Pennington <hp@redhat.com>

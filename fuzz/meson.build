@@ -1,7 +1,11 @@
+# Copyright (C) 2026 Randy Butler
+# Licensed under the GNU Lesser General Public License version 2.1 or later.
+# See COPYING.
+
 # One executable per built loader. Format name is the GdkPixbufFormat
 # name passed to gdk_pixbuf_loader_new_with_type(), which is not always
 # the module file name (XPM is "legacy-xpm"). Android and GDI+ are
-# absent on the Linux pure-C build; their formats are added when those
+# absent on this Linux build; their formats are added when those
 # loaders are actually compiled.
 
 fuzz_formats = {}

@@ -2,6 +2,7 @@
  *
  * Copyright (c) 2007 Lyonel Vincent <lyonel@ezix.org>
  * Copyright (c) 2007 Bastien Nocera <hadess@hadess.net>
+ * Copyright (C) 2026 Randy Butler
  *
  * This library is free software; you can redistribute it and/or
  * modify it under the terms of the GNU Lesser General Public
