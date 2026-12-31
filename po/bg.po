@@ -10,7 +10,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: gdk-pixbuf master\n"
-"Report-Msgid-Bugs-To: https://gitlab.gnome.org/GNOME/gdk-pixbuf/issues\n"
+"Report-Msgid-Bugs-To: mailto:oss@familybusinesssoftware.com\n"
 "POT-Creation-Date: 2022-01-30 15:25+0000\n"
 "PO-Revision-Date: 2022-03-12 15:46+0100\n"
 "Last-Translator: Alexander Shopov <ash@kambanaria.org>\n"

@@ -16,7 +16,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: gdk-pixbuf master\n"
-"Report-Msgid-Bugs-To: https://gitlab.gnome.org/GNOME/gdk-pixbuf/issues/new\n"
+"Report-Msgid-Bugs-To: mailto:oss@familybusinesssoftware.com\n"
 "POT-Creation-Date: 2025-05-17 12:20+0000\n"
 "PO-Revision-Date: 2025-06-07 23:14+0900\n"
 "Last-Translator: Kusano Takayuki <https://bsky.app/profile/tkusano.jp>\n"

@@ -8,11 +8,7 @@ provides the same practical functionality as the current gdk-pixbuf.
 No Rust is required. Image formats are the in-tree C loader modules.
 
 These guidelines are meant for new contributors, regardless of their level
-of proficiency; following them allows the core developers of GdkPixbuf to
-more effectively evaluate your contribution, and provide prompt feedback to
-you. Additionally, by following these guidelines you clearly communicate
-that you respect the time and effort that the people developing GdkPixbuf
-put into managing the project.
+of proficiency. A clear report is easier to review.
 
 GdkPixbuf is a free software utility library, and it would not exist without
 contributions from the free and open source software community. There are
@@ -24,16 +20,8 @@ many things that we value:
  - testing and support for other platforms
  - new features
 
-Please, do not use the issue tracker for support questions. If you have
-questions on how to use GdkPixbuf effectively, you can use:
-
- - the `#gtk+` IRC channel on irc.gnome.org
- - the [gtk](https://mail.gnome.org/mailman/listinfo/gtk-list) mailing list,
-   for general questions on GdkPixbuf
- - the [gtk-devel](https://mail.gnome.org/mailman/listinfo/gtk-devel-list)
-   mailing list, for questions on developing GdkPixbuf itself
-
-The issue tracker is meant to be used for actionable issues only.
+Send questions to
+[oss@familybusinesssoftware.com](mailto:oss@familybusinesssoftware.com).
 
 GdkPixbuf is a library with a long history, and it has been incrementally
 modified over years, so it may retain some older coding practices alongside
@@ -46,10 +34,8 @@ to note that GdkPixbuf must always deal with potential security issues.
 
 ### Security issues
 
-You should not open a new issue for security related questions.
-
-When in doubt, send an email to the [security](mailto:security@gnome.org)
-mailing list.
+Send security reports to
+[oss@familybusinesssoftware.com](mailto:oss@familybusinesssoftware.com).
 
 ### Bug reports
 
@@ -81,7 +67,7 @@ For small issues, such as:
  - source tree clean ups and reorganizations;
 
 or for self-contained bug fixes where you have implemented and tested a solution
-already, you should directly open a merge request instead of filing a new issue.
+already, send the change directly.
 
 ## Your first contribution
 
@@ -100,14 +86,7 @@ AVIF and SVG also need `libavif` and a C `librsvg-2.0` visible to
 
 ### Getting started
 
-You can start by cloning the Git repository:
-
-```sh
-$ git clone https://gitlab.gnome.org/GNOME/gdk-pixbuf.git
-$ cd gdk-pixbuf
-```
-
-Then you should build GdkPixbuf locally:
+Build this tree:
 
 ```sh
 $ make
@@ -169,31 +148,13 @@ Closes #1234
  - When committing code on behalf of others use the `--author` option, e.g.
  `git commit -a --author "Joe Coder <joe@coder.org>"` and `--signoff`.
 
- - If your commit is addressing an issue, use the
- [GitLab syntax](https://docs.gitlab.com/ce/user/project/issues/managing_issues.html#default-closing-pattern)
- to automatically close the issue when merging the commit with the upstream
- repository:
-
-```plain
-Closes #1234
-Fixes #1234
-Closes: https://gitlab.gnome.org/GNOME/glib/issues/1234
-```
-
- - If you have a merge request with multiple commits and none of them
- completely fixes an issue, you should add a reference to the issue in
- the commit message, e.g. `Bug: #1234`, and use the automatic issue
- closing syntax in the description of the merge request.
+ - If your commit fixes a reported problem, name that report in the
+ message body.
 
 ### Submitting your contribution for review
 
-Once you're done with your work, you should commit it, push it to a remote
-repository, and open a Merge Request against the GdkPixbuf upstream
-repository. Follow the [GitLab workflow page](https://wiki.gnome.org/GitLab/)
-on the GNOME wiki for further instructions.
-
-Once you opened a Merge Request, the GdkPixbuf maintainers will review your
-contribution.
+Send the patch, or the branch, to
+[oss@familybusinesssoftware.com](mailto:oss@familybusinesssoftware.com).
 
 ## Project layout
 
@@ -224,26 +185,14 @@ contribution.
 
 ### Architecture
 
-GdkPixbuf is divided into logical sections:
+GdkPixbuf is divided into logical sections. The declarations are in the
+headers under `gdk-pixbuf/`. `docs/index.html` describes the library, and
+`docs/scaling.html` describes scaling and compositing.
 
- - Core: the [GdkPixbuf][gdkpixbuf-api-core] object and its properties
- - Construction: [creating][gdkpixbuf-api-ctor] a new GdkPixbuf instance from a buffer
- - I/O: [Loading][gdkpixbuf-api-load] and [Saving][gdkpixbuf-api-save] image
-   data in different formats
- - Image transformations: [Scaling and compositing][gdkpixbuf-api-ops] image
-   data inside GdkPixbuf instances
- - The [GdkPixbuf loader][gdkpixbuf-api-loader] API, for incremental
-   asynchronous loading of image data in a GdkPixbuf
- - The [loadable module interface][gdkpixbuf-api-module] for writing out of
-   tree image loaders
- - The [animated image][gdkpixbuf-api-animation] API, for image formats
-   that support animations
-
-[gdkpixbuf-api-core]: https://developer.gnome.org/gdk-pixbuf/stable/gdk-pixbuf-The-GdkPixbuf-Structure.html
-[gdkpixbuf-api-ctor]: https://developer.gnome.org/gdk-pixbuf/stable/gdk-pixbuf-Image-Data-in-Memory.html
-[gdkpixbuf-api-load]: https://developer.gnome.org/gdk-pixbuf/stable/gdk-pixbuf-File-Loading.html
-[gdkpixbuf-api-save]: https://developer.gnome.org/gdk-pixbuf/stable/gdk-pixbuf-File-saving.html
-[gdkpixbuf-api-ops]: https://developer.gnome.org/gdk-pixbuf/stable/gdk-pixbuf-Scaling.html
-[gdkpixbuf-api-loader]: https://developer.gnome.org/gdk-pixbuf/stable/GdkPixbufLoader.html
-[gdkpixbuf-api-module]: https://developer.gnome.org/gdk-pixbuf/stable/gdk-pixbuf-Module-Interface.html
-[gdkpixbuf-api-animation]: https://developer.gnome.org/gdk-pixbuf/stable/gdk-pixbuf-Animations.html
+ - Core: the `GdkPixbuf` object and its properties
+ - Construction: creating a `GdkPixbuf` from a buffer
+ - I/O: loading and saving image data
+ - Image transformations: scaling and compositing
+ - `GdkPixbufLoader`, for incremental loading
+ - The loadable module interface, for an out-of-tree loader
+ - The animation API, for formats that support animation
