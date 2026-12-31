@@ -30,59 +30,51 @@ projects like [Glycin](https://gitlab.gnome.org/GNOME/glycin) instead.
 
 ### Requirements
 
-In order to build GdkPixbuf you will need to have installed:
+The library builds with `make`, a C compiler, and `pkg-config`. No Rust
+is required.
 
- - [Meson](http://mesonbuild.com)
- - A C99-compliant compiler and toolchain
- - [GLib's development files](https://gitlab.gnome.org/GNOME/glib/)
+Installed development files:
 
-Depending on the image formats you want to support you will also need:
+ - [GLib](https://gitlab.gnome.org/GNOME/glib/) (`glib-2.0`, `gobject-2.0`, `gmodule-2.0`, `gio-2.0`)
+ - libpng
+ - libjpeg
+ - libtiff
+ - libwebp
 
- - libpng's development files
- - libjpeg's development files
- - libtiff's development files
-
-Additionally, you may need:
-
- - [shared-mime-info](https://freedesktop.org/wiki/Software/shared-mime-info/)
- - [GObject Introspection](https://gitlab.gnome.org/GNOME/gobject-introspection/)
- - [GI-DocGen](https://gitlab.gnome.org/ebassi/gi-docgen/)
- - mediaLib's development files
+AVIF and SVG use libraries already present under `deps/prefix`.
+`pkg-config` must see `libavif` and a C `librsvg-2.0` (2.63 or newer)
+from that prefix. The Makefile searches `deps/prefix` first. It does not
+rebuild those libraries.
 
 ### Building and installing
 
-You should use Meson to configure GdkPixbuf's build, and depending on the
-platform you will be able to use Ninja, Visual Studio, or XCode to build
-the project; typically, on most platforms, you should be able to use the
-following commands to build and install GdkPixbuf in the default prefix:
-
 ```sh
-$ meson setup _build .
-$ meson compile -C _build
-$ meson install -C _build
+$ make
+$ make test
+$ make install
 ```
 
-You can use Meson's `--prefix` argument to control the installation prefix
-at configuration time.
+`make` writes `libgdk_pixbuf-2.0.so.0`, the loader modules, and the tools
+into `build/`. `make test` runs the C tests against that build.
 
-You can also use `meson configure` from within the build directory to
-check the current build configuration, and change its options.
+`make install` stages the library into `./prefix`. Set `PREFIX` to choose
+another staging directory. The install target refuses `/`, `/usr`, and
+`/usr/local`.
 
-#### Build options
+```sh
+$ make PREFIX="$PWD/prefix" install
+```
 
-You can specify the following options in the command line to `meson`:
+Other targets:
 
- * `-Dgtk_doc=true` - Build the API reference documentation
- * `-Drelocatable=true` - Enable application bundle relocation support
+```sh
+$ make asan        # ASan and UBSan objects in build-asan/
+$ make asan-test
+$ make fuzz        # libFuzzer binaries in build-fuzz/; needs clang
+$ make clean
+```
 
-For a complete list of build-time options, see the file
-[`meson_options.txt`](meson_options.txt).  You can read about Meson
-options in general [in the Meson manual](http://mesonbuild.com/Build-options.html).
-
-## Running tests
-
-You can run the test suite by running `meson test -C _build`, where
-`_build` is the build directory you used during the build stage.
+`make asan` and `make fuzz` leave `build/` unchanged.
 
 ## License
 

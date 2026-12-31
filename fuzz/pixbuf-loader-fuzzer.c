@@ -30,7 +30,7 @@
  * header that passes the 1 GiB budget cannot commit a gigabyte here.
  * ASan counts its shadow against that rlimit, so the cap is skipped
  * when __SANITIZE_ADDRESS__ or GDK_PIXBUF_FUZZ_LIBFUZZER is set.
- * ./build-fuzz.sh sets the ASan allocation cap instead.
+ * `make fuzz` sets the ASan allocation cap instead.
  */
 
 #include <stddef.h>
