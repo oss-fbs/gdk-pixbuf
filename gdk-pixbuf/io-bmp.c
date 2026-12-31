@@ -496,6 +496,14 @@ DecodeHeader (unsigned char *BFH,
 			return FALSE;
 		}
 
+		if (!gdk_pixbuf_check_decode_size ((gint) State->Header.width,
+						   (gint) State->Header.height,
+						   has_alpha ? 4 : 3,
+						   error)) {
+			State->read_state = READ_STATE_ERROR;
+			return FALSE;
+		}
+
 		State->pixbuf = gdk_pixbuf_new (GDK_COLORSPACE_RGB, has_alpha, 8,
 						(gint) State->Header.width,
 						(gint) State->Header.height);

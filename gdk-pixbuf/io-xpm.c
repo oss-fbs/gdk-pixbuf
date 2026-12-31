@@ -584,6 +584,9 @@ pixbuf_create_from_xpm (const gchar * (*get_buf) (enum buf_op op, gpointer handl
 			fallbackcolor = color;
 	}
 
+	if (!gdk_pixbuf_check_decode_size (w, h, is_trans ? 4 : 3, error))
+		goto out;
+
 	pixbuf = gdk_pixbuf_new (GDK_COLORSPACE_RGB, is_trans, 8, w, h);
 
 	if (!pixbuf) {

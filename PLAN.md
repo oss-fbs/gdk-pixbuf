@@ -5,7 +5,7 @@ Status of branch `pure-c` after the loader round and the sanitizer run. `./build
 ## Decisions
 
 - C only. No Rust, and no glycin at build or runtime.
-- No sandboxing inside the library. Bound allocations, soft-fail with `GError`, and keep the parsers tight. Callers may sandbox the process if they want. A shared decode-size budget is the in-library stand-in for glycin's bubblewrap limit. It is not implemented yet. WebP and AVIF carry their own caps until then.
+- No sandboxing inside the library. Bound allocations, soft-fail with `GError`, and keep the parsers tight. Callers may sandbox the process if they want. The in-library stand-in for glycin's bubblewrap limit is `gdk_pixbuf_check_decode_size()` in `gdk-pixbuf-io.h`. A side must be in 1..65535, the channel count in 1..8, and `width * height * n_channels` must fit in 1 GiB. A bad side is `GDK_PIXBUF_ERROR_CORRUPT_IMAGE`. Overflow or a product over the byte cap is `GDK_PIXBUF_ERROR_INSUFFICIENT_MEMORY`. The helper is a static inline behind `GDK_PIXBUF_ENABLE_BACKEND`, so it is not a new exported symbol.
 - Never install into the live system prefix. `./build-pure-c.sh` stages this library in `./prefix` and private dependencies in `./deps/prefix`.
 - Preserve the public C API and ABI: soname `libgdk_pixbuf-2.0.so.0`, binary version 2.10.0, loader directory `gdk-pixbuf-2.0/2.10.0`.
 
@@ -18,6 +18,7 @@ Status of branch `pure-c` after the loader round and the sanitizer run. `./build
 - **WebP.** Load, lossless save with no options, and animation with per-frame delays, via system libwebp and libwebpdemux. `libwebpmux` is used by the test only. A finite WebP loop count is not honored. The animation always loops.
 - **AVIF.** Load of the first frame, and save with `quality` 0–100, via private libavif 1.2.1. Codecs are system dav1d and libaom. rav1e, SVT-AV1, and libgav1 are off. The distro `libavif.so.16` is the same soname and must not be linked: its NEEDED list includes those encoders. Quality 100 uses an identity matrix and full range. The test checks an exact 8-bit RGBA round-trip. Animation is not implemented.
 - **ASan and UBSan.** Optional, in `build-asan/`, via `./build-pure-c-asan.sh`. It does not install, and it does not reconfigure `build/`. The suite is 28/28. Findings and the test environment are under P5.
+- **Decode-size budget.** `gdk_pixbuf_check_decode_size()` runs in the PNG, JPEG, TIFF, GIF, BMP, ICO, TGA, PNM, XPM, XBM, ICNS, WebP, AVIF, and SVG loaders before the decoded buffer is allocated. ANI and QTIF do not allocate pixels themselves. Android and GDI+ are not built on this Linux configuration and are not wired. WebP and AVIF dropped their private dimension and decoded-byte caps. WebP still caps compressed input at 256 MiB and frames at 4096, and still rejects an animation whose frames together exceed 1 GiB. AVIF still caps compressed input at 256 MiB. libwebp's own 16383 side limit remains. A full decode of `tests/large.png` (25200×33300, about 2.3 GiB of RGB) or `tests/large.jpg` (22500×33300) is over 1 GiB and soft-fails. Those paths run only under `g_test_slow()`. SVG rejects an intrinsic size over the budget even when a size callback would scale the render down, then checks the pixbuf librsvg actually returned. `meson test -C build` after this change is 28/28. `abidiff` is not installed. `nm -D --defined-only` and `readelf --dyn-syms` of `libgdk_pixbuf-2.0.so.0` match the library from before the helper. SONAME and NEEDED are unchanged.
 
 Meson features `webp`, `avif`, and `svg` default to `auto`. `./build-pure-c.sh` passes `enabled`. `-Dwebp=disabled`, `-Davif=disabled`, or `-Dsvg=disabled` leaves one out. Meson copies `PKG_CONFIG_PATH` into `pkg_config_path` only on the first setup of a build directory, so the script passes `-Dpkg_config_path` with `./deps/prefix` first. A reconfigure without that option selects Debian librsvg 2.60 (Rust) and the distro libavif.
 
@@ -29,11 +30,10 @@ HEIC / HEIF, JPEG XL, QOI, OpenEXR, DDS, camera RAW, JPEG 2000, and Radiance. Do
 
 ## Next
 
-1. One shared decode-size budget for every loader (width, height, and decoded bytes), soft-failing with `GError`. The caps inside the WebP and AVIF loaders are not that helper.
-2. Pixel comparison against a glycin-enabled gdk-pixbuf for PNG, JPEG, GIF (delay and disposal), TIFF, BMP, ICO, XPM, XBM, PNM, TGA, WebP, AVIF, and SVG at a requested size, plus Exif orientation, ICC, and DPI. Record mismatches. Do not change a C loader just to hide one.
-3. `abidiff` the shared library, then delete the unbuilt `io-glycin-*.c` sources. SVG, WebP, and AVIF are in, which was the precondition. Do the ABI check first.
-4. AVIF animation, and honoring a finite WebP loop count. Glycin exposes both. This AVIF loader returns the first frame.
-5. Fuzz targets, one per loader, after the shared budget exists.
+1. Pixel comparison against a glycin-enabled gdk-pixbuf for PNG, JPEG, GIF (delay and disposal), TIFF, BMP, ICO, XPM, XBM, PNM, TGA, WebP, AVIF, and SVG at a requested size, plus Exif orientation, ICC, and DPI. Record mismatches. Do not change a C loader just to hide one.
+2. Delete the unbuilt `io-glycin-*.c` sources. The symbol check for the decode-size helper is already clean (`abidiff` is not installed; `nm` and `readelf` matched). Re-check the shared library after the deletion.
+3. AVIF animation, and honoring a finite WebP loop count. Glycin exposes both. This AVIF loader returns the first frame.
+4. Fuzz targets, one per loader. The shared budget is in.
 
 ## Survey
 
@@ -132,8 +132,8 @@ Neither path runs Little CMS or converts pixels to sRGB. `gly_loader_set_color_c
 
 ### Size, memory, scaling
 
-- The JPEG loader sets libjpeg `max_memory_to_use` to 1 GiB after the header is read. Other C loaders reject some dimension overflows (TIFF checks against `G_MAXINT`, BMP and ICO check sizes) but there is no shared decoded-byte budget.
-- Glycin's sandbox, on Linux, is a separate process: bubblewrap or `flatpak-spawn`, a seccomp allow-list, and `setrlimit` / `prlimit`. The gdk-pixbuf wrapper does not set that limit itself. An in-process C loader cannot match that isolation. The practical replacement is a single maximum width, height, and decoded-byte count checked before allocation, used by every loader, plus fuzzing.
+- The JPEG loader sets libjpeg `max_memory_to_use` to 1 GiB after the header is read. Every built loader also calls `gdk_pixbuf_check_decode_size()` on the buffer it is about to allocate. The cap is the allocated size, after a loader that honors scale has chosen the output size. PNG still allocates the file dimensions. GIF's composited buffer is the screen size.
+- Glycin's sandbox, on Linux, is a separate process: bubblewrap or `flatpak-spawn`, a seccomp allow-list, and `setrlimit` / `prlimit`. The gdk-pixbuf wrapper does not set that limit itself. An in-process C loader cannot match that isolation. The replacement that landed is the shared helper above, plus fuzzing, which is still open.
 - `GdkPixbufLoader` scaling: the loader calls the module `size_func` with the size the app requested. JPEG then picks a libjpeg scale of 1, 1/2, 1/4, or 1/8. PNG calls `size_func` but allocates the **original** dimensions (`io-png.c`); `GdkPixbufLoader` scales afterwards with `GdkPixbufScaledAnim` if the delivered size differs. Glycin passes the requested size to `gly_frame_request_set_scale` and decodes at that size.
 - For new loaders, scale in the decoder when the library can. Leave the PNG full-decode path alone until something measures it. Do not change the loader API.
 
@@ -206,8 +206,8 @@ Prefer an existing external C gdk-pixbuf module when it matches the flags above.
 
 | Order | Format | Suggested library | Language and license | Flags |
 | --- | --- | --- | --- | --- |
-| 1 | WebP load, save, animation | libwebp. Done in-tree (`io-webp.c`), not `webp-pixbuf-loader` | libwebp is C, BSD-3-Clause. | Save has no options and is lossless. Animation uses a `GdkPixbufAnimation` subclass and per-frame delays. The loader does not honor a finite loop count. Caps: dimension ≤ 16383, decoded bytes ≤ 1 GiB, input ≤ 256 MiB, frames ≤ 4096. |
-| 2 | AVIF load and save (`quality`) | Private libavif 1.2.1. Done in-tree (`io-avif.c`). The contrib loader was not used | C, BSD-2-Clause. Decode with dav1d. Encode with libaom. | rav1e, SVT-AV1, and libgav1 are off. `AVIF_LIBYUV=OFF` still compiles some in-tree libyuv C files into `libavif.so`. They are not a separate C++ library, and `libavif.so` does not NEEDED `libstdc++` or `libyuv`. First frame only. Animation is open. Caps: dimension ≤ 32767, decoded bytes ≤ 1 GiB, input ≤ 256 MiB. |
+| 1 | WebP load, save, animation | libwebp. Done in-tree (`io-webp.c`), not `webp-pixbuf-loader` | libwebp is C, BSD-3-Clause. | Save has no options and is lossless. Animation uses a `GdkPixbufAnimation` subclass and per-frame delays. The loader does not honor a finite loop count. Decoded size uses `gdk_pixbuf_check_decode_size()`. Input stays ≤ 256 MiB and frames stay ≤ 4096. libwebp still rejects a side above 16383. |
+| 2 | AVIF load and save (`quality`) | Private libavif 1.2.1. Done in-tree (`io-avif.c`). The contrib loader was not used | C, BSD-2-Clause. Decode with dav1d. Encode with libaom. | rav1e, SVT-AV1, and libgav1 are off. `AVIF_LIBYUV=OFF` still compiles some in-tree libyuv C files into `libavif.so`. They are not a separate C++ library, and `libavif.so` does not NEEDED `libstdc++` or `libyuv`. First frame only. Animation is open. Decoded size uses `gdk_pixbuf_check_decode_size()`. Input stays ≤ 256 MiB. |
 | 3 | HEIC / HEIF load only | libheif C API, HEVC via libde265 | **C++** libraries with a C API. LGPL-3.0 for both, as published by those projects. Confirm the license text when adopting. | No pure-C HEVC decoder is identified here. This is the first format that requires accepting C++. Disable rav1e, x265 (GPL), and any Rust plugin. Skip HEIC rather than pull those in. Save is not required: the gdk-pixbuf module is not writable. |
 | 4 | JPEG XL load only | libjxl C API | **C++**, BSD-3-Clause. Highway (SIMD) is C++, Apache-2.0 OR BSD-3-Clause. | Do not use the Rust `jxl` crate, and do not build glycin's GPL-3.0-or-later JXL editor. Save is not required. |
 | 5 | QOI load | The reference `qoi.h` decoder, vendored | C. The upstream header is MIT. Confirm the comment in the file when vendoring. | Small enough to live in-tree. No save. The gdk-pixbuf glycin module has an empty signature, so sniffing is mime and extension. |
@@ -236,7 +236,7 @@ After deletion, `abidiff` the shared library against the pre-deletion build and 
 
 ### P5. Hardening, sanitizers, fuzzing, parity tests
 
-- **Budget.** One helper used by every loader: reject width, height, or `width * height * channels` above a documented cap before allocating. Start from the JPEG 1 GiB ceiling and the dimension checks already in TIFF, BMP, and ICO. Make the failure a `GDK_PIXBUF_ERROR_INSUFFICIENT_MEMORY` or `CORRUPT_IMAGE`, consistent with the loader that already fails that way. This is not a sandbox. The decision is recorded at the top of this file: the library does not sandbox, and callers may. WebP and AVIF each enforce a local cap today. That is not the shared helper.
+- **Budget.** Done. `gdk_pixbuf_check_decode_size()` rejects a non-positive side, a side above 65535, a channel count outside 1..8, or a `width * height * n_channels` product that overflows or exceeds 1 GiB. The 1 GiB figure is the same ceiling JPEG already sets on libjpeg's allocator. Invalid dimensions are `GDK_PIXBUF_ERROR_CORRUPT_IMAGE`. An over-budget product is `GDK_PIXBUF_ERROR_INSUFFICIENT_MEMORY`. The check uses the byte count of the buffer about to be allocated, not the file's sample count, and not rowstride padding. It is not a sandbox. Callers may still sandbox the process. `gdk_pixbuf_new()` itself is unchanged: `tests/cve-2015-4491.c` allocates through that function with a width the helper would reject, and that function has no `GError`. A full-size load of `tests/large.png` or `tests/large.jpg` is over the byte cap. The default suite does not load them.
 - **Sanitizers.** Done. A second out-of-tree directory, not the default `build/`. The script reuses the unsanitized private libavif and librsvg already in `./deps/prefix` (run `./build-pure-c.sh` once first). It records prefix `./prefix-asan` and does not install. It unsets `LD_PRELOAD` because `libgtk3-nocsd` is otherwise mapped before `libasan` and ASan refuses to start.
 
   ```sh

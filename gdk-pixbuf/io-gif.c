@@ -384,6 +384,12 @@ gif_get_lzw (GifContext *context)
                         return -2;
                 }
 
+                if (!gdk_pixbuf_check_decode_size (context->frame_len,
+                                                   context->frame_height,
+                                                   4,
+                                                   context->error))
+                        return -2;
+
                 context->frame = g_new0 (GdkPixbufFrame, 1);
 
                 context->frame->lzw_data = g_byte_array_new ();
@@ -589,6 +595,10 @@ gif_init (GifContext *context)
                                      _("Resulting GIF image has zero size"));
                 return -2;
         }
+
+        /* The composited frame is the file size. size_func cannot shrink it. */
+        if (!gdk_pixbuf_check_decode_size (context->width, context->height, 4, context->error))
+                return -2;
 
 	if (context->has_global_cmap) {
 		gif_set_get_colormap (context);

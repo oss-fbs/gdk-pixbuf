@@ -540,6 +540,12 @@ static void DecodeHeader(guchar *Data, gint Bytes,
 			}
 		}
 
+		if (!gdk_pixbuf_check_decode_size (State->Header.width,
+						   State->Header.height,
+						   4,
+						   error))
+			return;
+
 		State->pixbuf =
 		    gdk_pixbuf_new(GDK_COLORSPACE_RGB, TRUE, 8,
 				   State->Header.width,

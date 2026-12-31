@@ -770,6 +770,12 @@ gdk_pixbuf__pnm_image_load (FILE *f, GError **error)
 			context.output_row = 0;
 			context.output_col = 0;
 			
+			if (!gdk_pixbuf_check_decode_size ((int) context.width,
+							   (int) context.height,
+							   3,
+							   error))
+				return NULL;
+
 			context.pixbuf = gdk_pixbuf_new (GDK_COLORSPACE_RGB, FALSE, 8,
 							 context.width, context.height);
 			
@@ -1007,6 +1013,12 @@ gdk_pixbuf__pnm_image_load_increment (gpointer data,
 			context->output_row = 0;
 			context->output_col = 0;
 			
+			if (!gdk_pixbuf_check_decode_size ((int) context->width,
+							   (int) context->height,
+							   3,
+							   error))
+				return FALSE;
+
 			context->pixbuf = gdk_pixbuf_new (GDK_COLORSPACE_RGB, 
 							  FALSE,
 							  8, 

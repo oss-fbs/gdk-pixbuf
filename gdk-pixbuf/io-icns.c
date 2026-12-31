@@ -283,6 +283,18 @@ load_icon (unsigned size, IN gpointer data, gsize datalen)
   if (msize != size * size)	/* wrong mask size */
     return NULL;
 
+  {
+    GError *size_error = NULL;
+
+    if (size > G_MAXINT ||
+        !gdk_pixbuf_check_decode_size ((int) size, (int) size, 4, &size_error)) {
+      g_clear_error (&size_error);
+      g_free (icon);
+      g_free (mask);
+      return NULL;
+    }
+  }
+
   image = (guchar *) g_try_malloc0 (size * size * 4);	/* 4 bytes/pixel = RGBA */
 
   if (!image)
