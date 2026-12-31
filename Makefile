@@ -15,6 +15,8 @@
 #   make asan-test        run the tests under that build
 #   make fuzz             libFuzzer binaries in ./build-fuzz; needs clang
 #   make clean            remove the build directories
+#
+# Documentation is the static HTML and man pages in docs/. No generator.
 
 PREFIX ?= $(CURDIR)/prefix
 BUILD ?= build

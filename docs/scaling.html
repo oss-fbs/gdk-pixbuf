@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Scaling and compositing</title>
+<style>
+  body { font-family: sans-serif; line-height: 1.45; max-width: 42rem; margin: 2rem auto; padding: 0 1rem; color: #1a1a1a; }
+  code { font-family: ui-monospace, monospace; }
+  img { max-width: 100%; height: auto; }
+  figure { margin: 1.2rem 0; }
+  figcaption { font-size: 0.95rem; }
+  a { color: #0b4f8a; }
+</style>
+</head>
+<body>
+<!--
+Copyright (C) 2026 Randy Butler
+
+The explanation below follows the gdk-pixbuf manual. This file is free
+software; you can redistribute it and/or modify it under the terms of
+the GNU Lesser General Public License as published by the Free Software
+Foundation; either version 2.1 of the License, or (at your option) any
+later version.
+-->
+
+<p><a href="index.html">GdkPixbuf</a></p>
+
+<h1>Scaling and compositing</h1>
+
+<p><code>GdkPixbuf</code> can scale a pixbuf, scale a pixbuf and alpha-blend
+it onto an existing image, and scale a pixbuf and alpha-blend it onto a
+solid color or a checkerboard. A checkerboard is a common way to show
+an image that has an alpha channel.</p>
+
+<p>In these functions, alpha blending and compositing mean the same thing.</p>
+
+<p><code>gdk_pixbuf_scale()</code>, <code>gdk_pixbuf_composite()</code>, and
+<code>gdk_pixbuf_composite_color()</code> take many arguments. Two
+shorter functions, <code>gdk_pixbuf_scale_simple()</code> and
+<code>gdk_pixbuf_composite_color_simple()</code>, allocate a new pixbuf
+of a given size, scale the original image to fit, and return it.</p>
+
+<p>If the destination pixbuf was created from a read-only source, these
+operations copy it into a mutable buffer.</p>
+
+<p>On x86, the scale and blend path can use MMX when the CPU supports it.
+If GdkPixbuf is built with Sun mediaLib, that library is used instead,
+and it can accelerate the same work on Intel, AMD, and SPARC. Set
+<code>GDK_DISABLE_MEDIALIB</code> to turn mediaLib off.</p>
+
+<figure>
+<img src="apple-red-1a.png" alt="A red apple on a white background.">
+<figcaption>Source image used by the scale and composite figures.</figcaption>
+</figure>
+
+<figure>
+<img src="apple-red-2c.png" alt="The same apple with a rectangle marking a region of the fruit.">
+<figcaption>A rectangle marks the part of the source that will be sampled.</figcaption>
+</figure>
+
+<figure>
+<img src="gnome-gmush-1.png" alt="A mushroom with a rectangle over part of the cap.">
+<figcaption>The destination image. The rectangle is where the scaled source is drawn.</figcaption>
+</figure>
+
+<figure>
+<img src="composite.png" alt="Diagram of scale_x, scale_y, offset_x, offset_y, and the destination rectangle.">
+<figcaption><code>scale_x</code> and <code>scale_y</code> size the source.
+<code>offset_x</code> and <code>offset_y</code> place it.
+<code>dest_x</code>, <code>dest_y</code>, <code>dest_width</code>, and
+<code>dest_height</code> bound the region that is written.</figcaption>
+</figure>
+
+<p>The blend is:</p>
+
+<p><code>Cd = Cs · As + Cd · (1 − As)</code></p>
+
+<p><code>Cd</code> is the destination color, <code>Cs</code> is the source
+color, and <code>As</code> is the source alpha.</p>
+
+<p>For new drawing code, Cairo is the better tool. Use the pixbuf’s pixel
+bytes as the data for a Cairo image surface.
+See <a href="https://www.cairographics.org/">cairographics.org</a>.</p>
+
+</body>
+</html>

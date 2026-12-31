@@ -1,0 +1,101 @@
+.\" Copyright (C) 2026 Randy Butler
+.\"
+.\" This manual is free software; you can redistribute it and/or modify
+.\" it under the terms of the GNU Lesser General Public License as published
+.\" by the Free Software Foundation; either version 2.1 of the License, or
+.\" (at your option) any later version.
+.TH GDK-PIXBUF-CSOURCE 1 "December 2026" "gdk-pixbuf 2.44.8" "User Commands"
+.SH NAME
+gdk-pixbuf-csource \- C code generation utility for GdkPixbuf images
+.SH SYNOPSIS
+.B gdk-pixbuf-csource
+[\fIOPTION\fR...]
+[\fIIMAGE\fR]
+.br
+.B gdk-pixbuf-csource
+[\fIOPTION\fR...]
+.B \-\-build-list
+[[\fIname\fR \fIimage\fR]...]
+.SH DESCRIPTION
+.B gdk-pixbuf-csource
+generates C code that contains an image, so the image can be compiled
+into a program.
+.PP
+It takes one image file name, or, with
+.BR \-\-build-list ,
+pairs of a name and an image file.
+Each pair becomes a named variable.
+.PP
+The tool is kept for older programs.
+New programs should embed image assets with GResource.
+.SH OPTIONS
+.TP
+.B \-\-stream
+Generate a pixbuf data stream: one string containing a serialized
+.B GdkPixdata
+structure in network byte order.
+.TP
+.B \-\-struct
+Generate a
+.B GdkPixdata
+structure.
+The program needs the structure definition from
+.IR gdk-pixdata.h .
+.TP
+.B \-\-macros
+Generate
+.BR *_ROWSTRIDE ,
+.BR *_WIDTH ,
+.BR *_HEIGHT ,
+.BR *_BYTES_PER_PIXEL ,
+and
+.B *_RLE_PIXEL_DATA
+or
+.B *_PIXEL_DATA
+macros for the image.
+.TP
+.B \-\-rle
+Run-length encode the pixel data.
+This is the default.
+.TP
+.B \-\-raw
+Do not run-length encode the pixel data.
+.TP
+.B \-\-extern
+Generate extern symbols.
+.TP
+.B \-\-static
+Generate static symbols.
+This is the default.
+.TP
+.B \-\-decoder
+Provide a
+.B *_RUN_LENGTH_DECODE(image_buf, rle_data, size, bpp)
+macro that decodes run-length encoded image data.
+.TP
+.BI \-\-name= identifier
+Identifier prefix for the generated variables or macros.
+Used when
+.B \-\-build-list
+is not given.
+.TP
+.B \-\-build-list
+Read
+.RI ( name ", " image )
+pairs.
+.TP
+.BR \-h ", " \-\-help
+Print a short help text and exit.
+.TP
+.BR \-v ", " \-\-version
+Print the version and exit.
+.TP
+.B \-\-g-fatal-warnings
+Make warnings fatal.
+The program then aborts on a warning.
+.SH BUGS
+The run-length encoder can drift from pixel boundaries because it
+includes the rowstride padding in the encoded stream.
+It also generates a suboptimal rowstride in some cases.
+.SH SEE ALSO
+.BR gdk-pixbuf-query-loaders (1)

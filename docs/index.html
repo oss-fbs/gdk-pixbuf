@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>GdkPixbuf</title>
+<style>
+  body { font-family: sans-serif; line-height: 1.45; max-width: 42rem; margin: 2rem auto; padding: 0 1rem; color: #1a1a1a; }
+  code, pre { font-family: ui-monospace, monospace; }
+  pre { background: #f4f4f4; padding: 0.8rem 1rem; overflow: auto; }
+  a { color: #0b4f8a; }
+</style>
+</head>
+<body>
+<!--
+Copyright (C) 2026 Randy Butler
+
+This documentation is free software; you can redistribute it and/or
+modify it under the terms of the GNU Lesser General Public License as
+published by the Free Software Foundation; either version 2.1 of the
+License, or (at your option) any later version.
+-->
+
+<h1>GdkPixbuf</h1>
+
+<p>This tree is a C library fork of gdk-pixbuf 2.44.8. It provides the
+same practical functionality as the current gdk-pixbuf. No Rust is
+required.</p>
+
+<p>GdkPixbuf loads image data into linear buffers in memory. Those buffers
+can be scaled, composited, modified, saved, or drawn. Use it for
+graphical assets from sources you trust.</p>
+
+<p>These pages are the documentation. Open this file in a browser. Nothing
+has to be generated, and no extra packages are required.</p>
+
+<h2>Library</h2>
+
+<p>The shared library is <code>libgdk_pixbuf-2.0.so.0</code>
+(real file <code>libgdk_pixbuf-2.0.so.0.4400.8</code>). The pkg-config
+module is <code>gdk-pixbuf-2.0</code>. The public headers are under
+<code>gdk-pixbuf/</code> in this tree, and after
+<code>make install</code> under
+<code>include/gdk-pixbuf-2.0/gdk-pixbuf/</code>. Start with
+<code>gdk-pixbuf.h</code>. The comments next to the declarations are
+the API reference.</p>
+
+<p>The main types are <code>GdkPixbuf</code>, <code>GdkPixbufLoader</code>,
+<code>GdkPixbufAnimation</code>, and <code>GdkPixdata</code>.
+Scaling and compositing are described in
+<a href="scaling.html">Scaling and compositing</a>.</p>
+
+<h2>Loaders</h2>
+
+<p>Image formats are shared modules,
+<code>libpixbufloader-&lt;name&gt;.so</code>, installed under
+<code>lib/gdk-pixbuf-2.0/2.10.0/loaders</code>. This tree builds
+modules for PNG, JPEG, TIFF, GIF, BMP, ICO, ICNS, ANI, PNM, QTIF, TGA,
+XBM, XPM, WebP, AVIF, and SVG. SVG uses a C librsvg. AVIF uses libavif.
+Both of those libraries are expected under <code>deps/prefix</code>.</p>
+
+<p>The XPM format name inside the module is <code>legacy-xpm</code>.
+The module file is <code>libpixbufloader-xpm.so</code>.</p>
+
+<h2>Building</h2>
+
+<p>The build uses <code>make</code>, a C compiler, and <code>pkg-config</code>.</p>
+
+<pre>make
+make test
+make install</pre>
+
+<p><code>make</code> writes the library, the loader modules, and the tools
+into <code>build/</code>. <code>make test</code> runs the C tests.
+<code>make install</code> stages into <code>./prefix</code> and refuses
+<code>/</code>, <code>/usr</code>, and <code>/usr/local</code>.
+Set <code>PREFIX</code> to choose another staging directory.</p>
+
+<p><code>make asan</code> and <code>make asan-test</code> build with
+ASan and UBSan in <code>build-asan/</code>. <code>make fuzz</code>
+writes libFuzzer binaries in <code>build-fuzz/</code> and needs clang.
+<code>make clean</code> removes those build directories.</p>
+
+<h2>Tools</h2>
+
+<ul>
+<li><a href="gdk-pixbuf-query-loaders.1"><code>gdk-pixbuf-query-loaders</code></a>
+writes the loader cache. Read it with
+<code>man -l docs/gdk-pixbuf-query-loaders.1</code>.</li>
+<li><a href="gdk-pixbuf-csource.1"><code>gdk-pixbuf-csource</code></a>
+turns an image into C source. Read it with
+<code>man -l docs/gdk-pixbuf-csource.1</code>.</li>
+<li><code>gdk-pixbuf-pixdata</code> converts an image to the older
+GdkPixdata form. New programs should use GResource.</li>
+</ul>
+
+<h2>License</h2>
+
+<p>GdkPixbuf is released under the GNU Lesser General Public License,
+version 2.1 or later. See the <code>COPYING</code> file.</p>
+
+</body>
+</html>
