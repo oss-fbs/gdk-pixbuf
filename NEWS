@@ -1,9 +1,8 @@
-C library fork
-==============
+2.44.8 C library fork
+=====================
 
-Fork of 2.44.8 that keeps the in-tree C loaders. No Rust is required.
-Differences from a glycin-enabled gdk-pixbuf are left as they are.
-Loaders were not changed to hide them.
+C library fork of gdk-pixbuf 2.44.8. Rust is not required.
+Provides the same practical functionality as the current gdk-pixbuf.
 
 - ico: Fix CVE-2026-16768. 4-bit and 8-bit icons no longer read past the
   palette when a pixel index does not name a stored color. An out-of-range
@@ -17,6 +16,9 @@ Loaders were not changed to hide them.
   One frame stays a still image.
 - A decoded image is limited to sides 1..65535 and 1 GiB
   (`gdk_pixbuf_check_decode_size()`). Over-limit input soft-fails.
+- The notes under `docs/` are static HTML and man pages. Open
+  `docs/index.html`. The tool pages are `gdk-pixbuf-query-loaders.1`
+  and `gdk-pixbuf-csource.1`.
 - The build is a Makefile. `make` writes the library and loader modules
   into `build/`. `make test` runs the C tests. `make install` stages into
   `./prefix` and refuses `/`, `/usr`, and `/usr/local`. A C compiler,

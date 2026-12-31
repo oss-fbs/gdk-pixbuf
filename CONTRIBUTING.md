@@ -3,14 +3,9 @@ Contributing to GdkPixbuf
 
 Thank you for considering contributing to GdkPixbuf!
 
-**NOTE**: GdkPixbuf is an old library, and its data format is
-not equipped to support all the features of modern image formats.
-It is also using many image libraries that are written in C,
-in-process. For these reasons, we don't encourage adding new
-features or support for more image formats to GdkPixbuf at this
-point. You should probably look at using a modern image loading
-framework such as [glycin](https://gitlab.gnome.org/GNOME/glycin/)
-instead.
+**NOTE**: This tree is a C library fork of gdk-pixbuf 2.44.8. It
+provides the same practical functionality as the current gdk-pixbuf.
+No Rust is required. Image formats are the in-tree C loader modules.
 
 These guidelines are meant for new contributors, regardless of their level
 of proficiency; following them allows the core developers of GdkPixbuf to
@@ -136,9 +131,10 @@ introducing a new feature, you should write a comprehensive test suite:
 $ make test
 ```
 
-When introducing a new feature or new API, you should document it using the
-[gtk-doc](https://developer.gnome.org/gtk-doc-manual/stable/) format in the
-headers. The Makefile does not build a separate API reference.
+When introducing a new feature or new API, document it in the header
+comments next to the declaration. User-visible notes belong in
+`docs/index.html`, which is static HTML. Open that file in a browser.
+The man pages in `docs/` are read with `man -l`.
 
 ### Commit messages
 
