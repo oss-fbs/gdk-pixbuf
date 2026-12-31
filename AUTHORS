@@ -1,0 +1,450 @@
+This tree is a C library fork of gdk-pixbuf 2.44.8. The people listed
+below contributed to the upstream code. No Rust is required.
+
+The names are taken from the copyright notices, the author lines,
+the NEWS changelog, and the translation credits in po/.
+
+Upstream code
+-------------
+
+Adam Moss
+Alan Coopersmith
+Alberto Ruiz
+Alex Henrie
+Andrey Tsyvarev
+Arjan van de Ven
+Bastien Nocera
+Benjamin Gilbert
+Benjamin Otte
+Bert Pauline
+BogDan Vatra
+Brendan L
+Christian Dywan
+Christoph Reiter
+Chun-wei Fan
+Cody Russell
+David Schleef
+Debarshi Ray
+Dominic Lachowicz
+Emmanuel Fleury
+Emmanuele Bassi
+Evan Stade
+Fabrice Fontaine
+Federico Mena-Quintero
+Felix Riemann
+Florian Leander Singer
+Georges Basile Stavracas Neto
+Havoc Pennington
+Hesham Essam
+Iñaki García Etxebarria
+Jan Tojnar
+Jan Ziak
+Jeffrey Stedfast
+Jeremy Bicha
+John Harper
+Jonathan Blandford
+Kevin Peng
+Lyonel Vincent
+Mark Crichton
+Martin Guy
+Matt Turner
+Matthias Clasen
+Michael Fulbright
+Michael Zucchi
+Miguel de Icaza
+Mukund Sivaraman
+Nathan Lee
+Nicola Girardi
+Nirbheek Chauhan
+Owen Taylor
+Paolo Borelli
+Quentin Glidic
+Robert Ancell
+Sam Ezeh
+Simon McVittie
+Søren Sandmann
+Tim Janik
+Tobias Müller
+Tobias Stoeckmann
+Vitaly Kirsanov
+Xavier Claessens
+
+Translations
+------------
+
+A S Alam
+Abel Cheung
+Abigail Brady
+Adam Weinberger
+Adorilson Bezerra
+Afonso Celso Medina
+Ahmad Riza H Nst
+Akira TAGOH
+Alaksandar Navicki
+Alan Horkan
+Alan Monfort
+Alastair McKinstry
+Albert Fazlí
+Ales Nyakhaychyk
+Alessio Dessì
+Alex Camacho Castilho
+Alex Sandro Queiroz e Silva
+Alexander Shopov
+Alexander Sigachov
+Amanpreet Singh Alam
+Amitakhya Phukan
+Anas Afif Emad
+Anders Jonsson
+Andika Triwidada
+Andre Klapper
+Andrew W. Nosenko
+Ani Peter
+Anish A
+Anita Reitere
+Ankit Patel
+Anton Shestakov
+Antono VASILJEV
+Antón Méixome
+Arafat Medini
+Arangel Angov
+Aron Xu
+Artur Flinta
+Asier Sarasua Garmendia
+Ask Hjorth Larsen
+Aurimas Černius
+Ayman Hourieh
+Baris Cicek
+Baurzhan Muftakhidinov
+Benoît Dejean
+Bernd Homuth
+Besnik Bleta
+Birger Langkjer
+bone NI
+Borislav Aleksandrov
+Bruce Cowan
+Carles Ferrando Garcia
+Carlos Perelló Marín
+chandankumar
+Changwoo Ryu
+Chao-Hsiung Liao
+Charles Monzat
+Chih-Wei Huang
+Christian Kirbach
+Christian Neumair
+Christian Rose
+Christophe Fergeau
+Christophe Merlet
+Christopher Gabriel
+Claude Paroz
+Clytie Siddall
+Cédric Valmary
+Dafydd Harries
+Dan Damian
+Danial Behzadi
+Daniel Egger
+Daniel Korostil
+Daniel Mustieles
+Daniel Nylander
+Danilo Šegan
+Danishka Navin
+David Bellot
+David Lodge
+David Planella
+Deng Xiyue
+Denis Lackovic
+Dimitris Spingos
+Dinesh Nadarajah
+Dingzhong Chen
+Dirgita
+Dirk-Jan C. Binnema
+Djihed Afifi
+Dmitry Mastrukov
+Duarte Loreto
+Efstathios Iosifidis
+Ekaterine Papava
+Emin Tufan Çetin
+Enrico Nicoletto
+Eskild Hustvedt
+F Wolff
+Fabio Tomat
+Fabrício Godoy
+Fatih Demir
+Felix
+Fran Diéguez
+Francisco Javier F. Serrador
+Funda Wang
+Furkan Ahmet Kara
+Fábio Nogueira
+G Karunakar
+Ganesh Ghimire
+Gareth Owen
+Gediminas Paulauskas
+Germán Poo-Caamaño
+Gil Forcada
+Gil Osher
+Gintautas Miliauskas
+Gora Mohanty
+Guillaume SAVATON
+Gurban Mühemmet Tewekgeli
+Gustavo Noronha Silva
+GVS.Giri
+Gwan-gyeong Mun
+Görkem Cetin
+Hari Vishnu
+Hasbullah Bin Pit
+He Qiangqiang
+Hendrik Brandt
+Hendrik Richter
+Henrique P Machado
+Hoang Ngoc Tu
+Hugo Carvalho
+I. Felix
+Iestyn Pryce
+Ignacio Casal Quinteiro
+Ihar Hrachyshka
+Ilkka Tuohela
+Isam Bayazidi
+Israt Jahan
+Ivan Stojmirov
+Ivan Vilata i Balaguer
+Iñaki Larrañaga Murgoitio
+Jakub Friedl
+James Johnson
+Jamy
+Jaydeep Bhusal
+Jennie Petoumenou
+Jesus Bravo Alvarez
+Jiri Grönroos
+Jiro Matsuzawa
+Jiří Lebl
+Jiří Pavlovský
+Joe Hansen
+Joern v. Kattchee
+John C Barstow
+Jonathan Ernst
+Jonh Wendell
+Jordi Mallach
+Jordi Serratosa
+Jorge González
+Joseba Bidaurrazaga van Dierdonck
+Josep Puigdemont
+José Antonio Salgueiro A
+Jovan Naumovski
+Juan Manuel García Molina
+Juliano de Souza Camargo
+Jyotshna Shrestha
+Ján Kyselica
+Jérôme Sirgue
+KAMAGASAKO Masatoshi
+Karsten Weiss
+Keld Simonsen
+Kenneth Nielsen
+Khaled Hosny
+Khoem Sokhem
+Kjartan Maraas
+Klemen Košir
+Kostas Papadimas
+Krishna Babu K
+Krishnababu Krothapalli
+Kristjan SCHMIDT
+Krzysztof Krzyżaniak
+Kukuh Syafaat
+Laurent Coudeur
+Laurent Dhima
+Leandro Regueiro
+Lebedev Roman
+Leonardo Ferreira Fontenelle
+Leonid Kanter
+Lilit Azizbekyan
+Lilit Sargsyan
+Luca Ferretti
+Lucian Adrian Grijincu
+Lukas Novotny
+Lusine Karlovich
+Mahesh subedi
+Manoj Kumar Giri
+Mantas Kriaučiūnas
+Marcel Telka
+Marek Černocký
+Marie Lund
+Mario Blättermann
+Martin Srebotnjak
+Martin Willemoes Hansen
+Maruf Ovee
+Masato Hashimoto
+Mashrab Kuvatov
+Matej Urbančič
+Mathieu van Woerkom
+Matic Žgur
+Mato Kutlić
+Matthias Warkus
+Mattias Põldaru
+Maxim Dziumanenko
+Meelad Zakaria
+Michael Terry
+Michal Bukovjan
+Mihail Gurin
+Mikko Rauhala
+Milo Casagrande
+Miloslav Trmac
+Miloš Popović
+Mingcong Bai
+Mireia Farrús
+Miroslav Nikolić
+Mișu Moldovan
+Mohammad DAMT
+Muhammed Eken
+Muhammet Kara
+Mətin Əmirov
+Narine Martirosyan
+Nathan Follens
+Necdet Yücel
+Nguyễn Thái Ngọc Duy
+Nikos Charonitakis
+Nikos Kannelopoulos
+Nilamdyuti Goswami
+Nilgün Belma Bugüner
+Nils-Christoph Fiedler
+Nishibori Kiyotaka
+Norayr Chilingaryan
+Nune
+Nuno Ferreira
+Nurali Abdurahmonov
+Og Maciel
+Ole Laursen
+Ozan Çağlayan
+Pablo Gonzalo del Campo
+Pablo Saratxaga
+Paisa Seeluangsawat
+pan93412
+Pavol Šimo
+Pawan Chitrakar
+Paweł Dziekoński
+Pedro Albuquerque
+Pedro Vaz Mello de Medeiros
+Petr Kovar
+Philip Withnall
+Piotr Drąg
+Progga
+Rachida SACI
+Rafael Fontenelle
+Raivis Dejus
+rajesh
+Rajesh Ranjan
+Raphael Finkel
+Ravishankar Shrivastava
+Reinout van Schouwen
+Reşat SABIQ
+Rhoslyn Prys
+Rhys Jones
+Richard Allen
+Rimas Kudelis
+Robert Brady
+Robert Sedak
+Robert-André Mauchin
+Rodrigo L. M. Flores
+Ronald Hummelink
+Roozbeh Pournader
+Roy-Magne Mo
+Runa Bhattacharjee
+Russell Kyaw
+Rūdolfs Mazurs
+Sadia Afroz
+Sahran
+Sami Pesonen
+Sandeep Shedmake
+Sanlig Badral
+Satoru SATOh
+Sayamindu Dasgupta
+Sayed Jaffer Al-Mosawi
+Scrambled777
+Seba Barto
+Sebastian Rasmussen
+Seng Sutha
+Sergey Panov
+Seán de Búrca
+Seán Ó Ceallaigh
+Shankar Prasad
+Shiva Pokharel
+Shyam Krishna Bal
+sicklylife
+Simos Xenitellis
+Spiros Papadimitriou
+Stanislav Brabec
+Stanislav Visnovsky
+Stas Solovey
+Stefan Ondrejicka
+Stéphane Raimbault
+Subhransu Behera
+SukhOchir
+Sung-Hyun Nam
+Sunil Mohan Adapa
+Sveinn í Felli
+Sweta Kothari
+ta panta rei
+Takeshi AIHANA
+Terance Edward Sola
+Theppitak Karoonboonyanan
+Thierry Vignaud
+Thomas Thurman
+Tiago Santos
+Tiffany ANTOPOLSKI
+Timo Jyrinki
+Tino Meinen
+Tobias Endrigkeit
+Tomas Kuliavas
+Tomas Ögren
+Tomasz Dominikowski
+Tomasz Kłoczko
+Tomislav Markovski
+Tommi Vainikainen
+Tristan Tarrant
+Tzafrir Cohen
+Valek Filippov
+Vasif Ismailoglu MD
+Vasiliy Faronov
+Victor Ibragimov
+Vincent Renardias
+Vital Khilko
+Vladimir Melo
+Vladimir Petkov
+Vlatko Kosturjak
+Wadim Dziedzic
+wanderlust
+Wei-Lun Chao
+William Oprandi
+Wouter Bolsterlee
+Xandru Armesto
+Xose S. Puente
+Yair Hershkovitz
+Yang Zhang
+Yanko Kaneti
+Yannick Tailliez
+Yannig Marchegay
+Yasuhiro SHIRASAKI
+Yoji TOYODA
+Yosef Or Boczko
+Yukihiro Nakai
+YunQiang Su
+Yuras Shumovich
+Yuri Chornoivan
+Yuri Kozlov
+Yuri Myasoedov
+Yuri Syrota
+Zander Brown
+Zbigniew Chyla
+Åsmund Skjæveland
+Çağatay Yiğit Şahin
+Ömer Fadıl USTA
+Žygimantas Beručka
+Арангел Ангов
+Данило Шеган
+Милош Поповић
+Мирослав Николић
+
+Copyright (C) 2026 Randy Butler
+
+This list is free software; you can redistribute it and/or modify
+it under the terms of the GNU Lesser General Public License as
+published by the Free Software Foundation; either version 2.1 of
+the License, or (at your option) any later version.

@@ -8,6 +8,8 @@ modified, saved, or rendered.
 This tree is a C library. It provides the same practical functionality as
 the current gdk-pixbuf. No Rust is required.
 
+The people who contributed to the upstream code are listed in [AUTHORS](AUTHORS).
+
 GdkPixbuf can load image data encoded in different formats, such as:
 
  - PNG
