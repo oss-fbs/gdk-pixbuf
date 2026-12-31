@@ -30,7 +30,13 @@
 static int
 lsb_32 (guchar *src)
 {
-	return src[0] | (src[1] << 8) | (src[2] << 16) | (src[3] << 24);
+	/* Shift as unsigned. A byte promoted to int and shifted by 24 is
+	 * undefined when its high bit is set. */
+	guint32 v = (guint32) src[0]
+		  | ((guint32) src[1] << 8)
+		  | ((guint32) src[2] << 16)
+		  | ((guint32) src[3] << 24);
+	return (int) v;
 }
 
 #define MAKE_TAG(a,b,c,d) ( (guint32)d << 24 | \

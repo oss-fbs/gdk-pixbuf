@@ -1,6 +1,6 @@
 # Plan: pure-C gdk-pixbuf, without glycin
 
-Status of branch `pure-c` after the loader round. `./build-pure-c.sh` then `meson test -C build` is 28/28. The library and the loader modules do not NEEDED glycin, a Rust runtime, rav1e, SVT-AV1, or libgav1.
+Status of branch `pure-c` after the loader round and the sanitizer run. `./build-pure-c.sh` then `meson test -C build` is 28/28. `./build-pure-c-asan.sh` then `meson test -C build-asan --print-errorlogs` is also 28/28. The library and the loader modules do not NEEDED glycin, a Rust runtime, rav1e, SVT-AV1, or libgav1. The sanitizer build adds `libasan` and `libubsan` on purpose. `build/` does not.
 
 ## Decisions
 
@@ -17,6 +17,7 @@ Status of branch `pure-c` after the loader round. `./build-pure-c.sh` then `meso
 - **SVG and SVGZ.** `gdk-pixbuf/io-svg.c` links oss-fbs librsvg 2.63.5 (commit `f14ec1f`), built as C against this fork and installed under `./deps/prefix`. The module sets `GDK_PIXBUF_FORMAT_SCALABLE` and the same mime types as the glycin SVG module. The library is LGPL-2.0-or-later. The GPL-2.0-only tools are not installed. `RSVG_HANDLE_FLAG_UNLIMITED` is not set. librsvg's `RUNPATH` is `./prefix/lib/x86_64-linux-gnu`, so its `libgdk_pixbuf-2.0.so.0` is this fork's staging build. Pango pulls HarfBuzz for text. On this machine `libharfbuzz.so.0` does not NEEDED `libstdc++`. Distro libtiff still pulls Lerc, which does.
 - **WebP.** Load, lossless save with no options, and animation with per-frame delays, via system libwebp and libwebpdemux. `libwebpmux` is used by the test only. A finite WebP loop count is not honored. The animation always loops.
 - **AVIF.** Load of the first frame, and save with `quality` 0–100, via private libavif 1.2.1. Codecs are system dav1d and libaom. rav1e, SVT-AV1, and libgav1 are off. The distro `libavif.so.16` is the same soname and must not be linked: its NEEDED list includes those encoders. Quality 100 uses an identity matrix and full range. The test checks an exact 8-bit RGBA round-trip. Animation is not implemented.
+- **ASan and UBSan.** Optional, in `build-asan/`, via `./build-pure-c-asan.sh`. It does not install, and it does not reconfigure `build/`. The suite is 28/28. Findings and the test environment are under P5.
 
 Meson features `webp`, `avif`, and `svg` default to `auto`. `./build-pure-c.sh` passes `enabled`. `-Dwebp=disabled`, `-Davif=disabled`, or `-Dsvg=disabled` leaves one out. Meson copies `PKG_CONFIG_PATH` into `pkg_config_path` only on the first setup of a build directory, so the script passes `-Dpkg_config_path` with `./deps/prefix` first. A reconfigure without that option selects Debian librsvg 2.60 (Rust) and the distro libavif.
 
@@ -29,11 +30,10 @@ HEIC / HEIF, JPEG XL, QOI, OpenEXR, DDS, camera RAW, JPEG 2000, and Radiance. Do
 ## Next
 
 1. One shared decode-size budget for every loader (width, height, and decoded bytes), soft-failing with `GError`. The caps inside the WebP and AVIF loaders are not that helper.
-2. A second build directory with ASan and UBSan (`-Db_sanitize=address,undefined`). Not run this round.
-3. Pixel comparison against a glycin-enabled gdk-pixbuf for PNG, JPEG, GIF (delay and disposal), TIFF, BMP, ICO, XPM, XBM, PNM, TGA, WebP, AVIF, and SVG at a requested size, plus Exif orientation, ICC, and DPI. Record mismatches. Do not change a C loader just to hide one.
-4. `abidiff` the shared library, then delete the unbuilt `io-glycin-*.c` sources. SVG, WebP, and AVIF are in, which was the precondition. Do the ABI check first.
-5. AVIF animation, and honoring a finite WebP loop count. Glycin exposes both. This AVIF loader returns the first frame.
-6. Fuzz targets, one per loader, after the shared budget exists.
+2. Pixel comparison against a glycin-enabled gdk-pixbuf for PNG, JPEG, GIF (delay and disposal), TIFF, BMP, ICO, XPM, XBM, PNM, TGA, WebP, AVIF, and SVG at a requested size, plus Exif orientation, ICC, and DPI. Record mismatches. Do not change a C loader just to hide one.
+3. `abidiff` the shared library, then delete the unbuilt `io-glycin-*.c` sources. SVG, WebP, and AVIF are in, which was the precondition. Do the ABI check first.
+4. AVIF animation, and honoring a finite WebP loop count. Glycin exposes both. This AVIF loader returns the first frame.
+5. Fuzz targets, one per loader, after the shared budget exists.
 
 ## Survey
 
@@ -59,7 +59,7 @@ Items 1–4 are done. See "Done in this round" and "Next".
 6. **QOI**, a small C loader. **OpenEXR** and **DDS** only after the formats above. Out of scope until a later task.
 7. **Leave camera RAW, JPEG 2000, and Radiance** out. Gdk-pixbuf's glycin path does not usefully expose them.
 8. **Delete the unbuilt glycin sources** after `abidiff`. The replacements this plan committed to are tested. The deletion is the next cleanup, not this round.
-9. **Sanitizers, fuzzing, and a parity corpus.** Not run. Do these next, starting with ASan/UBSan and the pixel comparison.
+9. **Sanitizers, fuzzing, and a parity corpus.** ASan/UBSan is done: `./build-pure-c-asan.sh`, then `meson test -C build-asan --print-errorlogs`, 28/28. Fuzzing and the pixel comparison are still open.
 
 ## 1. Format matrix
 
@@ -237,17 +237,27 @@ After deletion, `abidiff` the shared library against the pre-deletion build and 
 ### P5. Hardening, sanitizers, fuzzing, parity tests
 
 - **Budget.** One helper used by every loader: reject width, height, or `width * height * channels` above a documented cap before allocating. Start from the JPEG 1 GiB ceiling and the dimension checks already in TIFF, BMP, and ICO. Make the failure a `GDK_PIXBUF_ERROR_INSUFFICIENT_MEMORY` or `CORRUPT_IMAGE`, consistent with the loader that already fails that way. This is not a sandbox. The decision is recorded at the top of this file: the library does not sandbox, and callers may. WebP and AVIF each enforce a local cap today. That is not the shared helper.
-- **Sanitizers.** A second build directory, not the default `build/`:
+- **Sanitizers.** Done. A second out-of-tree directory, not the default `build/`. The script reuses the unsanitized private libavif and librsvg already in `./deps/prefix` (run `./build-pure-c.sh` once first). It records prefix `./prefix-asan` and does not install. It unsets `LD_PRELOAD` because `libgtk3-nocsd` is otherwise mapped before `libasan` and ASan refuses to start.
 
   ```sh
-  meson setup build-san -Db_sanitize=address,undefined --prefix="$PWD/prefix-san" \
-    -Dglycin=disabled -Dandroid=disabled -Dpng=enabled -Djpeg=enabled \
-    -Dtiff=enabled -Dgif=enabled -Dothers=enabled -Dlegacy_xpm=enabled \
-    -Dintrospection=disabled -Ddocumentation=false -Dman=false -Dinstalled_tests=false
-  meson compile -C build-san && meson test -C build-san
+  ./build-pure-c-asan.sh
+  meson test -C build-asan --print-errorlogs
   ```
 
-  Not run this round. The command above also needs `-Dwebp=enabled -Davif=enabled -Dsvg=enabled` and the same `-Dpkg_config_path` as `./build-pure-c.sh`, or the sanitizer build will miss the new loaders or pick up the distro librsvg.
+  That is `-Db_sanitize=address,undefined` plus the same loader flags and `-Dpkg_config_path` as `./build-pure-c.sh`. Result this round: 28/28. `readelf -d` on `build-asan/gdk-pixbuf/libgdk_pixbuf-2.0.so.0` and the loader modules shows `libasan.so.8` and `libubsan.so.1`, and does not show glycin, rav1e, SVT-AV1, or libgav1. `libpixbufloader-avif.so` resolves `libavif.so.16` under `./deps/prefix`. `libpixbufloader-svg.so` resolves `librsvg-2.so.2` there. `build/gdk-pixbuf/libgdk_pixbuf-2.0.so.0` has no sanitizer runtime.
+
+  The test environment, only when `b_sanitize` is not `none`, sets `LD_PRELOAD` empty and:
+
+  - `ASAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1:allocator_may_return_null=1:max_allocation_size_mb=100:soft_rss_limit_mb=512`
+  - `UBSAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1:print_stacktrace=1`
+
+  `allocator_may_return_null=1` lets the fail corpus's multi-terabyte images take the loaders' NULL path. ASan's default aborts instead, including on `gdk_pixbuf_new` for a corrupt PNG. `max_allocation_size_mb=100` stands in for the 100 MiB `RLIMIT_DATA` in `pixbuf-randomly-modified`. That rlimit counts ASan's multi-terabyte shadow as data, so the test skips `setrlimit` when `__SANITIZE_ADDRESS__` is set. Without the allocation cap, one mutated image commits a multi-gigabyte `calloc` and the OOM killer sends SIGKILL, which is not a sanitizer report. `soft_rss_limit_mb=512` stops a run of smaller images from growing without bound. `WARNING: AddressSanitizer failed to allocate` on those rejected sizes is the soft-fail path, not a product bug.
+
+  Findings fixed before the suite went green, all from `pixbuf-randomly-modified`:
+
+  - ICO, ICNS, and ANI assembled a dword with `(byte << 24)` after the byte promoted to `int`. UBSan reports that when the byte is ≥ 128. The live readers now shift `guint32`. ICO width, height, and palette size use `ico_read_le32`. A palette size that would overflow the following `* 4` is rejected.
+  - An empty input made `g_malloc(0)` return NULL and `memmove` reject it. The mutator returns without copying an empty file.
+  - QTIF's area-prepared handler incremented the update counter and left the prepare counter at 0, so `free_loader` called `prepared_func` a second time. `gdk_pixbuf_loader_prepare` replaced `priv->animation` and leaked the first `GdkPixbufNonAnim` (32 bytes). The handler now counts the prepare, and a second prepare drops the previous animation.
 
 - **Fuzz.** There is no in-tree fuzz target today. Add one `LLVMFuzzerTestOneInput` per loader that feeds `load_increment` and then `stop_load`, with a tight allocation cap. The existing `pixbuf-fail` and `pixbuf-randomly-modified` tests stay. oss-fbs librsvg has its own `fuzz-css`, `fuzz-afl`, and `fuzz-bmp` targets. Those stay in that project. Wire them only if we vendor that tree.
 - **Parity corpus.** Not run, because glycin is not installed here and was not built. When a glycin-enabled gdk-pixbuf 2.44.x can be run read-only beside this fork, compare: PNG, JPEG, GIF (including delay and disposal), TIFF, BMP, ICO, XPM, XBM, PNM, TGA, WebP, AVIF, SVG at a requested size, a file with an Exif orientation other than 1, a file with an ICC profile, and DPI. Compare dimensions, the `orientation` / `icc-profile` / `x-dpi` / `y-dpi` options, and pixels. Allow a documented tolerance only where a decoder is known to differ (JPEG IDCT, SVG text rasterization). Record mismatches instead of silently changing the C loader.

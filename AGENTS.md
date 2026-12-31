@@ -31,6 +31,13 @@ Upstream has not removed the C loaders on 2.44.8 or on master as of `f46494e2c`.
 meson test -C build --print-errorlogs
 ```
 
+Optional ASan and UBSan build. It does not reconfigure `build/` and it does not install. Run `./build-pure-c.sh` once first so `./deps/prefix` exists. The script unsets `LD_PRELOAD` (a preloaded `libgtk3-nocsd` makes ASan refuse to start) and passes `-Db_sanitize=address,undefined` with the same loader flags as the default script.
+
+```sh
+./build-pure-c-asan.sh
+meson test -C build-asan --print-errorlogs
+```
+
 `./build-pure-c.sh` is safe to re-run. It reconfigures `build/` if that directory already exists. It builds private libavif (dav1d + libaom, rav1e off) when `./deps/prefix` does not already have it, configures gdk-pixbuf, and, if oss-fbs librsvg 2.63.5 is not already in `./deps/prefix`, installs a staging gdk-pixbuf into `./prefix` and builds librsvg against that staging tree. The final configure enables the SVG loader. Meson records `PKG_CONFIG_PATH` only on the first setup of a build directory, so the script passes `-Dpkg_config_path` with `./deps/prefix` first. Without that, a reconfigure links Debian's Rust librsvg 2.60 and the distro libavif.
 
 The script refuses a prefix of `/`, `/usr`, or `/usr/local`. Do not `ninja install` into the system.

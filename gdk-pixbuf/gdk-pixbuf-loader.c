@@ -371,15 +371,24 @@ G_GNUC_END_IGNORE_DEPRECATIONS
         }
 
 G_GNUC_BEGIN_IGNORE_DEPRECATIONS
-	if (priv->needs_scale && width != 0 && height != 0) {
-		priv->animation  = GDK_PIXBUF_ANIMATION (_gdk_pixbuf_scaled_anim_new (anim,
-                                         (double) priv->width / width,
-                                         (double) priv->height / height,
-					  1.0));
-			g_object_unref (anim);
-	}
-	else
-        	priv->animation = anim;
+        {
+                GdkPixbufAnimation *old_animation = priv->animation;
+
+                if (priv->needs_scale && width != 0 && height != 0) {
+                        priv->animation  = GDK_PIXBUF_ANIMATION (_gdk_pixbuf_scaled_anim_new (anim,
+                                                 (double) priv->width / width,
+                                                 (double) priv->height / height,
+                                                 1.0));
+                        g_object_unref (anim);
+                }
+                else
+                        priv->animation = anim;
+
+                /* A second prepare replaces the animation. Drop the
+                 * previous one; the loader holds the only reference. */
+                if (old_animation != NULL)
+                        g_object_unref (old_animation);
+        }
 G_GNUC_END_IGNORE_DEPRECATIONS
   
         if (!priv->needs_scale)

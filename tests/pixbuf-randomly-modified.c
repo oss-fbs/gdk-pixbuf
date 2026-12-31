@@ -39,8 +39,14 @@ static void
 randomly_modify (const gchar *image, guint size)
 {
   int i, n;
+  guchar *img_copy;
 
-  guchar *img_copy = g_malloc (size);
+  /* g_malloc(0) returns NULL, and memmove rejects a NULL pointer even
+   * when the count is 0. An empty file has nothing to mutate. */
+  if (size == 0 || image == NULL)
+    return;
+
+  img_copy = g_malloc (size);
   memmove (img_copy, image, size);
   
   n = MIN (100, size / 4);
@@ -98,11 +104,18 @@ main (int argc, char **argv)
   gchar *base_dir;
   GFile *base, *test_images;
 #ifdef HAVE_SETRLIMIT
+  /* ASan's heap and shadow are counted in the data segment (tens of
+   * terabytes of virtual address space). A 100 MiB RLIMIT_DATA then
+   * makes the next small allocation fail. The cap stays for the
+   * unsanitized build, where it keeps a corrupt image from consuming
+   * the machine. */
+#ifndef __SANITIZE_ADDRESS__
   struct rlimit max_mem_size;
 
   max_mem_size.rlim_cur = 100 * 1024 * 1024; /* 100M */
   max_mem_size.rlim_max = max_mem_size.rlim_cur;
   setrlimit (RLIMIT_DATA, &max_mem_size);
+#endif
 #endif
 
   g_test_init (&argc, &argv, NULL);

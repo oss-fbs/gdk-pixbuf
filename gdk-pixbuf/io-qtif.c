@@ -546,6 +546,11 @@ static void gdk_pixbuf__qtif_cb_area_prepared(GdkPixbufLoader *loader, gpointer 
     QTIFContext *context = (QTIFContext *)user_data;
     GdkPixbuf *pixbuf = gdk_pixbuf_loader_get_pixbuf(context->loader);
     (context->prepared_func)(pixbuf, NULL, context->user_data);
+    /* free_loader calls prepared_func again while this count is 0,
+     * and that second call leaks the animation from the first.
+     * cb_update_count is still incremented here so a prepare without
+     * an area-updated signal does not also run the update fallback. */
+    context->cb_prepare_count++;
     context->cb_update_count++;
 }
 
