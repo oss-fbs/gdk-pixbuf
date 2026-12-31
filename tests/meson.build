@@ -117,7 +117,6 @@ installed_tests = {
   },
   'pixbuf-xpm': { 'suites': ['format'] },
   'pixbuf-ico-palette': { 'suites': ['security'] },
-  'pixbuf-avif': { 'suites': ['io'] },
   'pixbuf-svg': { 'suites': ['format'] },
 }
 
@@ -128,6 +127,17 @@ if enabled_loaders.contains('webp')
     'pixbuf-webp': {
       'suites': ['io'],
       'dependencies': [webp_dep, webpdemux_dep, webpmux_dep],
+    },
+  }
+endif
+
+# The AVIF test encodes a sequence with libavif. Skip the binary when
+# that loader was not built.
+if enabled_loaders.contains('avif')
+  installed_tests += {
+    'pixbuf-avif': {
+      'suites': ['io'],
+      'dependencies': [avif_dep],
     },
   }
 endif

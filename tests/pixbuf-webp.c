@@ -73,7 +73,20 @@ fill_rgba (uint8_t *buf, int n, uint8_t r, uint8_t g, uint8_t b)
 }
 
 static void
-test_webp_animation (void)
+assert_webp_pixel (GdkPixbufAnimationIter *iter, int delay, int r, int g, int b)
+{
+  GdkPixbuf *frame = gdk_pixbuf_animation_iter_get_pixbuf (iter);
+  const guchar *p = gdk_pixbuf_get_pixels (frame);
+
+  g_assert_cmpint (gdk_pixbuf_animation_iter_get_delay_time (iter), ==, delay);
+  g_assert_cmpint (p[0], ==, r);
+  g_assert_cmpint (p[1], ==, g);
+  g_assert_cmpint (p[2], ==, b);
+}
+
+/* Two frames: red for 100 ms, green for 250 ms. loop_count 0 is infinite. */
+static GdkPixbufAnimation *
+load_webp_anim (int loop_count, const char *path)
 {
   WebPAnimEncoderOptions opts;
   WebPAnimEncoder *enc;
@@ -83,19 +96,9 @@ test_webp_animation (void)
   uint8_t pixels[2 * 2 * 4];
   GError *error = NULL;
   GdkPixbufAnimation *anim;
-  GdkPixbufAnimationIter *iter;
-  GdkPixbuf *frame;
-  const guchar *p;
-  GTimeVal start = { 1, 0 };
-  GTimeVal later = { 1, 150 * 1000 };
-
-  if (!format_supported ("webp"))
-    {
-      g_test_skip ("format not supported");
-      return;
-    }
 
   g_assert_true (WebPAnimEncoderOptionsInit (&opts));
+  opts.anim_params.loop_count = loop_count;
   enc = WebPAnimEncoderNew (2, 2, &opts);
   g_assert_nonnull (enc);
   g_assert_true (WebPConfigInit (&config));
@@ -125,34 +128,93 @@ test_webp_animation (void)
   g_assert_true (WebPAnimEncoderAssemble (enc, &webp));
   WebPAnimEncoderDelete (enc);
 
-  g_assert_true (g_file_set_contents ("pixbuf-webp-anim.webp",
-                                     (const char *) webp.bytes, webp.size, &error));
+  g_assert_true (g_file_set_contents (path, (const char *) webp.bytes, webp.size, &error));
   g_assert_no_error (error);
   WebPDataClear (&webp);
 
-  anim = gdk_pixbuf_animation_new_from_file ("pixbuf-webp-anim.webp", &error);
+  anim = gdk_pixbuf_animation_new_from_file (path, &error);
   g_assert_no_error (error);
   g_assert_false (gdk_pixbuf_animation_is_static_image (anim));
+  return anim;
+}
+
+static void
+test_webp_animation (void)
+{
+  GdkPixbufAnimation *anim;
+  GdkPixbufAnimationIter *iter;
+  GTimeVal start = { 1, 0 };
+  GTimeVal at_150 = { 1, 150 * 1000 };
+  GTimeVal at_350 = { 1, 350 * 1000 };
+
+  if (!format_supported ("webp"))
+    {
+      g_test_skip ("format not supported");
+      return;
+    }
+
+  /* The encoder default is loop count 0, which keeps looping. */
+  anim = load_webp_anim (0, "pixbuf-webp-anim.webp");
 
   iter = gdk_pixbuf_animation_get_iter (anim, &start);
-  g_assert_cmpint (gdk_pixbuf_animation_iter_get_delay_time (iter), ==, 100);
-  frame = gdk_pixbuf_animation_iter_get_pixbuf (iter);
-  p = gdk_pixbuf_get_pixels (frame);
-  g_assert_cmpint (p[0], ==, 255);
-  g_assert_cmpint (p[1], ==, 0);
-  g_assert_cmpint (p[2], ==, 0);
+  assert_webp_pixel (iter, 100, 255, 0, 0);
 
-  g_assert_true (gdk_pixbuf_animation_iter_advance (iter, &later));
-  g_assert_cmpint (gdk_pixbuf_animation_iter_get_delay_time (iter), ==, 250);
-  frame = gdk_pixbuf_animation_iter_get_pixbuf (iter);
-  p = gdk_pixbuf_get_pixels (frame);
-  g_assert_cmpint (p[0], ==, 0);
-  g_assert_cmpint (p[1], ==, 255);
-  g_assert_cmpint (p[2], ==, 0);
+  g_assert_true (gdk_pixbuf_animation_iter_advance (iter, &at_150));
+  assert_webp_pixel (iter, 250, 0, 255, 0);
+
+  g_assert_true (gdk_pixbuf_animation_iter_advance (iter, &at_350));
+  assert_webp_pixel (iter, 100, 255, 0, 0);
 
   g_object_unref (iter);
   g_object_unref (anim);
   g_unlink ("pixbuf-webp-anim.webp");
+}
+
+static void
+test_webp_loop_count (void)
+{
+  GdkPixbufAnimation *anim;
+  GdkPixbufAnimationIter *iter;
+  GTimeVal start = { 1, 0 };
+  GTimeVal at_150 = { 1, 150 * 1000 };
+  GTimeVal at_350 = { 1, 350 * 1000 };
+  GTimeVal at_500 = { 1, 500 * 1000 };
+  GTimeVal at_700 = { 1, 700 * 1000 };
+
+  if (!format_supported ("webp"))
+    {
+      g_test_skip ("format not supported");
+      return;
+    }
+
+  /* Loop count 1 plays the sequence once, then holds the last frame. */
+  anim = load_webp_anim (1, "pixbuf-webp-once.webp");
+  iter = gdk_pixbuf_animation_get_iter (anim, &start);
+  assert_webp_pixel (iter, 100, 255, 0, 0);
+  g_assert_true (gdk_pixbuf_animation_iter_advance (iter, &at_150));
+  assert_webp_pixel (iter, 250, 0, 255, 0);
+  g_assert_true (gdk_pixbuf_animation_iter_advance (iter, &at_350));
+  assert_webp_pixel (iter, -1, 0, 255, 0);
+  g_assert_false (gdk_pixbuf_animation_iter_advance (iter, &at_700));
+  assert_webp_pixel (iter, -1, 0, 255, 0);
+  g_object_unref (iter);
+  g_object_unref (anim);
+  g_unlink ("pixbuf-webp-once.webp");
+
+  /* Loop count 2 plays it twice. 350 ms is the first frame of the second play. */
+  anim = load_webp_anim (2, "pixbuf-webp-twice.webp");
+  iter = gdk_pixbuf_animation_get_iter (anim, &start);
+  g_assert_true (gdk_pixbuf_animation_iter_advance (iter, &at_150));
+  assert_webp_pixel (iter, 250, 0, 255, 0);
+  g_assert_true (gdk_pixbuf_animation_iter_advance (iter, &at_350));
+  assert_webp_pixel (iter, 100, 255, 0, 0);
+  g_assert_true (gdk_pixbuf_animation_iter_advance (iter, &at_500));
+  assert_webp_pixel (iter, 250, 0, 255, 0);
+  g_assert_true (gdk_pixbuf_animation_iter_advance (iter, &at_700));
+  assert_webp_pixel (iter, -1, 0, 255, 0);
+  g_object_unref (iter);
+  g_object_unref (anim);
+  g_unlink ("pixbuf-webp-twice.webp");
 }
 
 int
@@ -161,5 +223,6 @@ main (int argc, char **argv)
   g_test_init (&argc, &argv, NULL);
   g_test_add_func ("/pixbuf/webp/roundtrip", test_webp_roundtrip);
   g_test_add_func ("/pixbuf/webp/animation", test_webp_animation);
+  g_test_add_func ("/pixbuf/webp/loop-count", test_webp_loop_count);
   return g_test_run ();
 }

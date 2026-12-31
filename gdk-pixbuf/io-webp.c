@@ -52,6 +52,12 @@ struct _GdkPixbufWebpAnim {
         int width;
         int height;
         int total_time;
+        /* 0 means the file asked for an infinite loop. Any other value is
+         * the number of times to play the sequence. The ANIM chunk uses the
+         * same numbers: 0 is infinite, and a positive count plays that many
+         * times and then stays on the last frame.
+         */
+        unsigned int plays;
         int n_frames;
         WebPFrame *frames;
 };
@@ -67,6 +73,7 @@ struct _GdkPixbufWebpAnimIter {
         GTimeVal start_time;
         int position_ms;
         int current_frame;
+        gboolean finished;
 };
 G_GNUC_END_IGNORE_DEPRECATIONS
 
@@ -150,30 +157,50 @@ gdk_pixbuf_webp_anim_get_size (GdkPixbufAnimation *animation,
                 *height = anim->height;
 }
 
-static int
-webp_frame_at (GdkPixbufWebpAnim *anim, int position_ms)
+/* frame is the canvas to show. finished is set once a finite loop count
+ * has been played through. An infinite file (plays == 0) never finishes.
+ */
+static void
+webp_locate (GdkPixbufWebpAnim *anim, int position_ms, int *frame, gboolean *finished)
 {
         int t = 0;
         int i;
+        int pos;
 
+        *finished = FALSE;
+        *frame = 0;
         if (anim->n_frames <= 1 || anim->total_time <= 0)
-                return 0;
+                return;
 
-        position_ms %= anim->total_time;
-        if (position_ms < 0)
-                position_ms = 0;
+        if (anim->plays > 0) {
+                gint64 limit;
+
+                if ((guint64) anim->plays > (guint64) G_MAXINT64 / (guint64) anim->total_time)
+                        limit = G_MAXINT64;
+                else
+                        limit = (gint64) anim->plays * (gint64) anim->total_time;
+                if ((gint64) position_ms >= limit) {
+                        *frame = anim->n_frames - 1;
+                        *finished = TRUE;
+                        return;
+                }
+        }
+
+        pos = position_ms % anim->total_time;
+        if (pos < 0)
+                pos = 0;
 
         for (i = 0; i < anim->n_frames; i++) {
                 int delay = anim->frames[i].delay_ms;
 
                 if (delay < 0)
                         delay = 0;
-                if (position_ms < t + delay || i == anim->n_frames - 1)
-                        return i;
+                if (pos < t + delay || i == anim->n_frames - 1) {
+                        *frame = i;
+                        return;
+                }
                 t += delay;
         }
-
-        return 0;
 }
 
 G_GNUC_BEGIN_IGNORE_DEPRECATIONS
@@ -189,6 +216,7 @@ gdk_pixbuf_webp_anim_get_iter (GdkPixbufAnimation *animation,
         iter->start_time = *start_time;
         iter->position_ms = 0;
         iter->current_frame = 0;
+        iter->finished = FALSE;
         return (GdkPixbufAnimationIter *) iter;
 }
 G_GNUC_END_IGNORE_DEPRECATIONS
@@ -226,7 +254,7 @@ gdk_pixbuf_webp_anim_iter_get_delay_time (GdkPixbufAnimationIter *iter)
         GdkPixbufWebpAnimIter *webp_iter = (GdkPixbufWebpAnimIter *) iter;
         GdkPixbufWebpAnim *anim = webp_iter->anim;
 
-        if (anim->n_frames <= 1)
+        if (anim->n_frames <= 1 || webp_iter->finished)
                 return -1;
         return anim->frames[webp_iter->current_frame].delay_ms;
 }
@@ -267,11 +295,15 @@ gdk_pixbuf_webp_anim_iter_advance (GdkPixbufAnimationIter *iter,
         GdkPixbufWebpAnimIter *webp_iter = (GdkPixbufWebpAnimIter *) iter;
         int position;
         int frame;
+        gboolean finished;
+        gboolean was_finished;
 
         position = time_offset_ms (&webp_iter->start_time, current_time);
-        frame = webp_frame_at (webp_iter->anim, position);
+        webp_locate (webp_iter->anim, position, &frame, &finished);
         webp_iter->position_ms = position;
-        if (frame == webp_iter->current_frame)
+        was_finished = webp_iter->finished;
+        webp_iter->finished = finished;
+        if (frame == webp_iter->current_frame && finished == was_finished)
                 return FALSE;
         webp_iter->current_frame = frame;
         return TRUE;
@@ -297,7 +329,7 @@ gdk_pixbuf_webp_anim_iter_init (GdkPixbufWebpAnimIter *iter)
 }
 
 static GdkPixbufAnimation *
-webp_anim_new (WebPFrame *frames, int n_frames, int width, int height)
+webp_anim_new (WebPFrame *frames, int n_frames, int width, int height, unsigned int plays)
 {
         GdkPixbufWebpAnim *anim;
         int i;
@@ -308,6 +340,7 @@ webp_anim_new (WebPFrame *frames, int n_frames, int width, int height)
         anim->n_frames = n_frames;
         anim->width = width;
         anim->height = height;
+        anim->plays = plays;
         for (i = 0; i < n_frames; i++) {
                 if (frames[i].delay_ms > 0 && total <= G_MAXINT - frames[i].delay_ms)
                         total += frames[i].delay_ms;
@@ -410,9 +443,11 @@ webp_decode (const guint8 *data,
 
         *out_pixbuf = g_object_ref (frames[0].pixbuf);
         if (want_animation && n > 1 && out_anim) {
+                /* info.loop_count is the ANIM chunk: 0 loops forever. */
                 *out_anim = webp_anim_new (frames, n,
                                            (int) info.canvas_width,
-                                           (int) info.canvas_height);
+                                           (int) info.canvas_height,
+                                           info.loop_count);
                 frames = NULL; /* owned by the animation */
         }
         ok = TRUE;
