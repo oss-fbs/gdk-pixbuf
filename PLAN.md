@@ -1,6 +1,6 @@
 # Plan: pure-C gdk-pixbuf, without glycin
 
-Status of branch `pure-c` after the decode-size budget and the glycin-source removal. `./build-pure-c.sh` then `meson test -C build --print-errorlogs` is 28/28. `./build-pure-c-asan.sh` then `meson test -C build-asan --print-errorlogs` is 28/28. The library and the loader modules do not NEEDED glycin, a Rust runtime, rav1e, SVT-AV1, or libgav1. The sanitizer build adds `libasan` and `libubsan` on purpose. `build/` does not. `abidiff` is not installed. `nm -D` and `readelf --dyn-syms` of `libgdk_pixbuf-2.0.so.0` match the library from before the budget helper.
+Status of branch `pure-c` after the decode-size budget, the glycin-source removal, and a pixel comparison against a separate glycin-enabled gdk-pixbuf. `./build-pure-c.sh` then `meson test -C build --print-errorlogs` is 28/28. `./build-pure-c-asan.sh` then `meson test -C build-asan --print-errorlogs` is 28/28. The library and the loader modules do not NEEDED glycin, a Rust runtime, rav1e, SVT-AV1, or libgav1. The sanitizer build adds `libasan` and `libubsan` on purpose. `build/` does not. `abidiff` is not installed. `nm -D` and `readelf --dyn-syms` of `libgdk_pixbuf-2.0.so.0` match the library from before the budget helper. The comparison did not change a C loader. Remaining differences are in `tests/parity-notes.md`.
 
 ## Decisions
 
@@ -19,6 +19,7 @@ Status of branch `pure-c` after the decode-size budget and the glycin-source rem
 - **AVIF.** Load of the first frame, and save with `quality` 0–100, via private libavif 1.2.1. Codecs are system dav1d and libaom. rav1e, SVT-AV1, and libgav1 are off. The distro `libavif.so.16` is the same soname and must not be linked: its NEEDED list includes those encoders. Quality 100 uses an identity matrix and full range. The test checks an exact 8-bit RGBA round-trip. Animation is not implemented.
 - **ASan and UBSan.** Optional, in `build-asan/`, via `./build-pure-c-asan.sh`. It does not install, and it does not reconfigure `build/`. The suite is 28/28. Findings and the test environment are under P5.
 - **Glycin sources removed.** Deleted `gdk-pixbuf/io-glycin-*.c`, `io-glycin-utils.h`, the `glycin` meson option, the `glycin-2` lookup, and the `INCLUDE_glycin` / `module (glycin_*)` wiring in `gdk-pixbuf-io.c`. Android and GDI+ sources stay. No test existed only to skip itself; the glycin skip flags on the real tests were removed and those tests stay. `abidiff` is not installed. After the deletion, `nm -D --defined-only` and `readelf --dyn-syms` of `libgdk_pixbuf-2.0.so.0` match the library from before the decode-size helper. SONAME stays `libgdk_pixbuf-2.0.so.0`. NEEDED is unchanged and does not include glycin.
+- **Pixel comparison.** A glycin-enabled gdk-pixbuf 2.44.8 was built outside this tree and was not linked here. PNG, JPEG, GIF (delay and disposal), TIFF, BMP, ICO, XPM, XBM, PNM, TGA, WebP, AVIF, and SVG were loaded at native size and at a requested size, with Exif orientation, ICC presence, and DPI. Method, matches, and mismatches are in `tests/parity-notes.md`. Left unchanged: the TIFF orientation-6 remap, TIFF premultiplied alpha, JPEG IDCT and scale-path gaps, GIF zero-delay reported as 100 ms, XBM rejected by the glycin wrapper, XPM off by one level, and SVG text rasterization. ICC stays on the C loaders. AVIF animation and a finite WebP loop count were not in this corpus.
 - **Decode-size budget.** `gdk_pixbuf_check_decode_size()` runs in the PNG, JPEG, TIFF, GIF, BMP, ICO, TGA, PNM, XPM, XBM, ICNS, WebP, AVIF, and SVG loaders before the decoded buffer is allocated. ANI and QTIF do not allocate pixels themselves. Android and GDI+ are not built on this Linux configuration and are not wired. WebP and AVIF dropped their private dimension and decoded-byte caps. WebP still caps compressed input at 256 MiB and frames at 4096, and still rejects an animation whose frames together exceed 1 GiB. AVIF still caps compressed input at 256 MiB. libwebp's own 16383 side limit remains. A full decode of `tests/large.png` (25200×33300, about 2.3 GiB of RGB) or `tests/large.jpg` (22500×33300) is over 1 GiB and soft-fails. Those paths run only under `g_test_slow()`. SVG rejects an intrinsic size over the budget even when a size callback would scale the render down, then checks the pixbuf librsvg actually returned. `meson test -C build` after this change is 28/28. `abidiff` is not installed. `nm -D --defined-only` and `readelf --dyn-syms` of `libgdk_pixbuf-2.0.so.0` match the library from before the helper. SONAME and NEEDED are unchanged.
 
 Meson features `webp`, `avif`, and `svg` default to `auto`. `./build-pure-c.sh` passes `enabled`. `-Dwebp=disabled`, `-Davif=disabled`, or `-Dsvg=disabled` leaves one out. Meson copies `PKG_CONFIG_PATH` into `pkg_config_path` only on the first setup of a build directory, so the script passes `-Dpkg_config_path` with `./deps/prefix` first. A reconfigure without that option selects Debian librsvg 2.60 (Rust) and the distro libavif.
@@ -31,9 +32,8 @@ HEIC / HEIF, JPEG XL, QOI, OpenEXR, DDS, camera RAW, JPEG 2000, and Radiance. Do
 
 ## Next
 
-1. Pixel comparison against a glycin-enabled gdk-pixbuf for PNG, JPEG, GIF (delay and disposal), TIFF, BMP, ICO, XPM, XBM, PNM, TGA, WebP, AVIF, and SVG at a requested size, plus Exif orientation, ICC, and DPI. Record mismatches. Do not change a C loader just to hide one.
-2. AVIF animation, and honoring a finite WebP loop count. Glycin exposes both. This AVIF loader returns the first frame.
-3. Fuzz targets, one per loader. The shared budget is in.
+1. AVIF animation, and honoring a finite WebP loop count. Glycin exposes both. This AVIF loader returns the first frame. The still-image comparison matched single-frame WebP and AVIF, including a lossy AVIF, and did not cover animation or a finite loop.
+2. Fuzz targets, one per loader. The shared budget is in.
 
 ## Survey
 
@@ -59,7 +59,7 @@ Items 1–4 are done. See "Done in this round" and "Next".
 6. **QOI**, a small C loader. **OpenEXR** and **DDS** only after the formats above. Out of scope until a later task.
 7. **Leave camera RAW, JPEG 2000, and Radiance** out. Gdk-pixbuf's glycin path does not usefully expose them.
 8. **Delete the unbuilt glycin sources** after an ABI check. Done. See P4.
-9. **Sanitizers, fuzzing, and a parity corpus.** ASan/UBSan is done: `./build-pure-c-asan.sh`, then `meson test -C build-asan --print-errorlogs`, 28/28. Fuzzing and the pixel comparison are still open.
+9. **Sanitizers, fuzzing, and a parity corpus.** ASan/UBSan is done: `./build-pure-c-asan.sh`, then `meson test -C build-asan --print-errorlogs`, 28/28. The pixel comparison is recorded in `tests/parity-notes.md`. Fuzzing is still open.
 
 ## 1. Format matrix
 
@@ -117,7 +117,7 @@ On load, the glycin wrapper (`load_pixbuf_with_glycin`):
 
 The C loaders:
 
-- JPEG and TIFF set `orientation` from the Exif / TIFF tag and also leave pixels unrotated. TIFF's comment in `io-tiff.c` describes a known quirk: libtiff treats orientations 5–8 like 1–4, and the loader remaps the tag so `gdk_pixbuf_apply_embedded_orientation()` still works.
+- JPEG and TIFF set `orientation` from the Exif / TIFF tag and also leave pixels unrotated. TIFF's comment in `io-tiff.c` describes a known quirk: libtiff treats orientations 5–8 like 1–4, and the loader remaps the tag so `gdk_pixbuf_apply_embedded_orientation()` still works. A generated tag-6 file confirmed it: the C buffer is horizontally mirrored and the option is 7; glycin returns the stored scanlines and option 6. See `tests/parity-notes.md`.
 - JPEG, PNG, and TIFF store `icc-profile` as base64. PNG also stores `tEXt` chunks as `tEXt::<key>`. JPEG stores a COM marker as `comment`.
 - JPEG, PNG, and TIFF store `x-dpi` and `y-dpi` when the file has a density.
 - ANI stores `Title` and `Author`. ICO, XBM, and XPM store `x_hot` and `y_hot` when present.
@@ -126,7 +126,7 @@ Keep the C behavior where it is richer (ICC option, TIFF extra tags, ICO hot-spo
 
 JPEG save now accepts `x-dpi` and `y-dpi`, as `io-glycin-jpeg.c` does. PNG and TIFF already accepted them. The JPEG writer stores a density only when both options are in 1–65535.
 
-CICP and XMP exist in glycin's decoders. The gdk-pixbuf wrapper does not apply CICP and only forwards whatever metadata keys the glycin API returns. The key names were not executed against glycin in this work. Do not invent a new pixbuf option for CICP unless a parity test shows a visible mismatch.
+CICP and XMP exist in glycin's decoders. The gdk-pixbuf wrapper does not apply CICP and only forwards whatever metadata keys the glycin API returns. On `tests/dpi.png` that included `tEXt::date:create` and `tEXt::date:modify`. Those chunks sit after `IDAT`, and the incremental C reader did not copy them. No CICP file was in the corpus. Do not invent a new pixbuf option for CICP unless a parity test shows a visible mismatch.
 
 Neither path runs Little CMS or converts pixels to sRGB. `gly_loader_set_color_convert_icc_srgb` exists in libglycin and is not called here. Do not add color conversion by default. That would change pixels relative to both the C loaders and the current glycin gdk-pixbuf path.
 
@@ -232,7 +232,7 @@ Removed:
 
 The C loaders, the Android sources, and the Windows GDI+ sources stay. `./build-pure-c.sh` and `./build-pure-c-asan.sh` no longer pass `-Dglycin=disabled`. Upstream `.gitlab-ci.yml` still clones glycin into its Fedora image. This tree has no option that links it, and the no-glycin job flags no longer pass `-Dglycin`.
 
-The behavior notes above are the record of what those modules did. The pixel comparison in "Next" does not need the sources back.
+The behavior notes above are the record of what those modules did. The pixel comparison is in `tests/parity-notes.md`. It did not need these sources back in the tree.
 
 ### P5. Hardening, sanitizers, fuzzing, parity tests
 
@@ -260,7 +260,21 @@ The behavior notes above are the record of what those modules did. The pixel com
   - QTIF's area-prepared handler incremented the update counter and left the prepare counter at 0, so `free_loader` called `prepared_func` a second time. `gdk_pixbuf_loader_prepare` replaced `priv->animation` and leaked the first `GdkPixbufNonAnim` (32 bytes). The handler now counts the prepare, and a second prepare drops the previous animation.
 
 - **Fuzz.** There is no in-tree fuzz target today. Add one `LLVMFuzzerTestOneInput` per loader that feeds `load_increment` and then `stop_load`, with a tight allocation cap. The existing `pixbuf-fail` and `pixbuf-randomly-modified` tests stay. oss-fbs librsvg has its own `fuzz-css`, `fuzz-afl`, and `fuzz-bmp` targets. Those stay in that project. Wire them only if we vendor that tree.
-- **Parity corpus.** Not run, because glycin is not installed here and was not built. When a glycin-enabled gdk-pixbuf 2.44.x can be run read-only beside this fork, compare: PNG, JPEG, GIF (including delay and disposal), TIFF, BMP, ICO, XPM, XBM, PNM, TGA, WebP, AVIF, SVG at a requested size, a file with an Exif orientation other than 1, a file with an ICC profile, and DPI. Compare dimensions, the `orientation` / `icc-profile` / `x-dpi` / `y-dpi` options, and pixels. Allow a documented tolerance only where a decoder is known to differ (JPEG IDCT, SVG text rasterization). Record mismatches instead of silently changing the C loader.
+- **Parity corpus.** Done. A glycin-enabled gdk-pixbuf 2.44.8 (glycin 2.2.beta at `cf6d318`, profile `dev`) was run in its own process beside this fork. It was not linked into this tree and was not installed. The corpus covered PNG, JPEG, GIF delay and disposal, TIFF, BMP, ICO, XPM, XBM, PNM, TGA, a still WebP, a still AVIF (lossless and quality 50), and SVG, each at native size and at a requested size, plus orientation, ICC presence, and DPI. Full notes are in `tests/parity-notes.md`. C loaders were not changed.
+
+  Pixels matched, aside from glycin's `orientation=1` on files with no tag, for PNG, the animated GIF fixtures, BMP, ICO, TGA, a valid PPM, lossless WebP, both AVIF stills, and a solid red SVG. `cat.jpg` stayed within 1 RGB level.
+
+  Differences that remain:
+
+  - ICC is present only on the C PNG and JPEG loaders. The profile bytes matched across those two files. Do not drop the option.
+  - JPEG native samples differ by at most 3 on the small fixtures. `bug753605-atsize.jpg` is exact on most pixels; 16 samples in the bottom-right corner differ by 11–94. A requested 5×4 on the small JPEGs differs by up to 45 because libjpeg scales by 1, 1/2, 1/4, or 1/8 and the loader scales again, while glycin decodes at the requested size.
+  - `transparent.gif` (file delay 0) and `loop-once.gif` (no graphic-control extension) match as static images. The C iterator reports 100 ms. Glycin reports a static image.
+  - `dpi.tiff` has unassociated alpha. Alpha matches. C color is premultiplied. `valid.1.tiff` matches in RGB; C adds opaque alpha, and a 5×4 scale differs by at most 1. Tag 6 is the libtiff remap above.
+  - `valid.1.xpm` differs by at most 1 per channel.
+  - `valid.1.xbm` loads in C (20×20, hot spots 10, 10). The glycin wrapper rejects it. The XBM glycin config has no content magic, and the wrapper sniffs a temporary file.
+  - `bug775232.pnm` fails on both sides, with different error strings.
+  - SVG text differs (oss-fbs librsvg 2.63.5 against Debian librsvg 2.60.0). The solid SVG matched.
+  - `tests/dpi.png` text chunks after `IDAT` appear as `tEXt::` options only on the glycin side when loaded through `GdkPixbufLoader`.
 - **Thumbnailer.** This fork builds the C thumbnailer. Upstream disables it on Linux when glycin is enabled and points people at glycin-thumbnailer. Keep the C one.
 
 ### P6. Tracking upstream
@@ -278,7 +292,7 @@ On a fetch:
 
 Not executed, or not fully read. Do not treat these as measured.
 
-- Pixel equality against a glycin-enabled gdk-pixbuf. No such binary was built. The new tests check this fork against itself (JPEG DPI round-trip, WebP lossless round-trip, AVIF quality-100 round-trip, SVG red pixel, ICO clamped palette color, XPM file and inline data).
+- Pixel equality of AVIF animation and of a finite WebP loop. The still-image comparison is in `tests/parity-notes.md`. The in-tree tests still check this fork against itself (JPEG DPI round-trip, WebP lossless round-trip, AVIF quality-100 round-trip, SVG red pixel, ICO clamped palette color, XPM file and inline data).
 - The strings inside `gly_image_get_metadata_keys()` (XMP packet versus a parsed key, and whether ICC ever appears there).
 - Decoded pixels when the file has CICP data and transformations are left off, which is what the gdk-pixbuf glycin wrapper does.
 - How glycin turns OpenEXR and high-bit-depth TIFF into 8-bit GdkPixbuf samples.
