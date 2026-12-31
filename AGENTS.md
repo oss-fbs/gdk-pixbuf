@@ -7,7 +7,7 @@ This tree is a fork of GNOME gdk-pixbuf that stays pure C.
 - Keep the existing public C API and ABI (`libgdk_pixbuf-2.0.so.0`, loader directory `gdk-pixbuf-2.0/2.10.0`).
 - Keep and maintain the in-tree C loaders.
 - No Rust, no glycin, and no glycin-related dependency at build or runtime.
-- Match practical behavior of current glycin-enabled gdk-pixbuf where that can be done in C. `PLAN.md` is the roadmap. WebP, AVIF, and SVG are implemented. Do not add HEIC, JPEG XL, QOI, OpenEXR, DDS, RAW, JPEG 2000, or Radiance, and do not delete the glycin sources, until a task in that plan is explicitly in scope.
+- Match practical behavior of current glycin-enabled gdk-pixbuf where that can be done in C. `PLAN.md` is the roadmap. WebP, AVIF, and SVG are implemented. Do not add HEIC, JPEG XL, QOI, OpenEXR, DDS, RAW, JPEG 2000, or Radiance until a task in that plan is explicitly in scope. The unbuilt glycin loader sources have been removed.
 - No sandboxing inside the library. Bound allocations, soft-fail with `GError`, keep parsers tight. Callers may sandbox.
 
 The base is stable tag **2.44.8** (`0bd66153abb6bd548febb82337db79cbefe694b0`), plus two C fixes cherry-picked from upstream master:
@@ -42,7 +42,7 @@ meson test -C build-asan --print-errorlogs
 
 The script refuses a prefix of `/`, `/usr`, or `/usr/local`. Do not `ninja install` into the system.
 
-Defaults and the script enable png, jpeg, tiff, gif, the other in-tree loaders (ani, bmp, icns, ico, pnm, qtif, tga, xbm, xpm), the legacy XPM loader used by `gdk_pixbuf_new_from_xpm_data`, WebP, AVIF, and SVG. They disable glycin and the Android loader. PNG and JPEG are built into the library. The other loaders are shared modules. The C thumbnailer is built.
+Defaults and the script enable png, jpeg, tiff, gif, the other in-tree loaders (ani, bmp, icns, ico, pnm, qtif, tga, xbm, xpm), the legacy XPM loader used by `gdk_pixbuf_new_from_xpm_data`, WebP, AVIF, and SVG. They disable the Android loader. There is no glycin meson option. PNG and JPEG are built into the library. The other loaders are shared modules. The C thumbnailer is built.
 
 Optional meson features, default `auto`, forced on by the script:
 
@@ -62,6 +62,6 @@ There should be no `libglycin` and no Rust runtime. `libpixbufloader-avif.so` mu
 
 - Preserve exported symbols, header layouts, and the module ABI. Deprecated animation APIs stay.
 - A new format is a new loader module, not a change to `GdkPixbuf`.
-- Do not pass `-Dglycin=enabled` and do not add a glycin subproject or wrap.
+- Do not add a glycin dependency, subproject, or wrap. The meson option is gone.
 - Security fixes in the C loaders and in core pixbuf code should be taken from upstream. Glycin-only commits are behavior notes, not code to merge.
-- Read `PLAN.md` before adding a format, changing loader policy, or deleting the unbuilt `io-glycin-*.c` sources.
+- Read `PLAN.md` before adding a format or changing loader policy.

@@ -83,7 +83,6 @@ fi
 
 meson_args="
   --prefix=$stage
-  -Dglycin=disabled
   -Dandroid=disabled
   -Dpng=enabled
   -Djpeg=enabled

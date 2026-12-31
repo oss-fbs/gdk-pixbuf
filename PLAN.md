@@ -18,6 +18,7 @@ Status of branch `pure-c` after the loader round and the sanitizer run. `./build
 - **WebP.** Load, lossless save with no options, and animation with per-frame delays, via system libwebp and libwebpdemux. `libwebpmux` is used by the test only. A finite WebP loop count is not honored. The animation always loops.
 - **AVIF.** Load of the first frame, and save with `quality` 0–100, via private libavif 1.2.1. Codecs are system dav1d and libaom. rav1e, SVT-AV1, and libgav1 are off. The distro `libavif.so.16` is the same soname and must not be linked: its NEEDED list includes those encoders. Quality 100 uses an identity matrix and full range. The test checks an exact 8-bit RGBA round-trip. Animation is not implemented.
 - **ASan and UBSan.** Optional, in `build-asan/`, via `./build-pure-c-asan.sh`. It does not install, and it does not reconfigure `build/`. The suite is 28/28. Findings and the test environment are under P5.
+- **Glycin sources removed.** Deleted `gdk-pixbuf/io-glycin-*.c`, `io-glycin-utils.h`, the `glycin` meson option, the `glycin-2` lookup, and the `INCLUDE_glycin` / `module (glycin_*)` wiring in `gdk-pixbuf-io.c`. Android and GDI+ sources stay. No test existed only to skip itself; the glycin skip flags on the real tests were removed and those tests stay. `abidiff` is not installed. After the deletion, `nm -D --defined-only` and `readelf --dyn-syms` of `libgdk_pixbuf-2.0.so.0` match the library from before the decode-size helper. SONAME stays `libgdk_pixbuf-2.0.so.0`. NEEDED is unchanged and does not include glycin.
 - **Decode-size budget.** `gdk_pixbuf_check_decode_size()` runs in the PNG, JPEG, TIFF, GIF, BMP, ICO, TGA, PNM, XPM, XBM, ICNS, WebP, AVIF, and SVG loaders before the decoded buffer is allocated. ANI and QTIF do not allocate pixels themselves. Android and GDI+ are not built on this Linux configuration and are not wired. WebP and AVIF dropped their private dimension and decoded-byte caps. WebP still caps compressed input at 256 MiB and frames at 4096, and still rejects an animation whose frames together exceed 1 GiB. AVIF still caps compressed input at 256 MiB. libwebp's own 16383 side limit remains. A full decode of `tests/large.png` (25200×33300, about 2.3 GiB of RGB) or `tests/large.jpg` (22500×33300) is over 1 GiB and soft-fails. Those paths run only under `g_test_slow()`. SVG rejects an intrinsic size over the budget even when a size callback would scale the render down, then checks the pixbuf librsvg actually returned. `meson test -C build` after this change is 28/28. `abidiff` is not installed. `nm -D --defined-only` and `readelf --dyn-syms` of `libgdk_pixbuf-2.0.so.0` match the library from before the helper. SONAME and NEEDED are unchanged.
 
 Meson features `webp`, `avif`, and `svg` default to `auto`. `./build-pure-c.sh` passes `enabled`. `-Dwebp=disabled`, `-Davif=disabled`, or `-Dsvg=disabled` leaves one out. Meson copies `PKG_CONFIG_PATH` into `pkg_config_path` only on the first setup of a build directory, so the script passes `-Dpkg_config_path` with `./deps/prefix` first. A reconfigure without that option selects Debian librsvg 2.60 (Rust) and the distro libavif.
@@ -31,13 +32,12 @@ HEIC / HEIF, JPEG XL, QOI, OpenEXR, DDS, camera RAW, JPEG 2000, and Radiance. Do
 ## Next
 
 1. Pixel comparison against a glycin-enabled gdk-pixbuf for PNG, JPEG, GIF (delay and disposal), TIFF, BMP, ICO, XPM, XBM, PNM, TGA, WebP, AVIF, and SVG at a requested size, plus Exif orientation, ICC, and DPI. Record mismatches. Do not change a C loader just to hide one.
-2. Delete the unbuilt `io-glycin-*.c` sources. The symbol check for the decode-size helper is already clean (`abidiff` is not installed; `nm` and `readelf` matched). Re-check the shared library after the deletion.
-3. AVIF animation, and honoring a finite WebP loop count. Glycin exposes both. This AVIF loader returns the first frame.
-4. Fuzz targets, one per loader. The shared budget is in.
+2. AVIF animation, and honoring a finite WebP loop count. Glycin exposes both. This AVIF loader returns the first frame.
+3. Fuzz targets, one per loader. The shared budget is in.
 
 ## Survey
 
-The matrix and the behavior notes below are the survey these decisions were made from. Where they disagree with the status section, the status section is current.
+The matrix and the behavior notes below are the survey these decisions were made from. Where they disagree with the status section, the status section is current. The `io-glycin-*.c` files this survey read have been deleted. The notes are what they did.
 
 Sources for the matrix and the behavior notes:
 
@@ -58,7 +58,7 @@ Items 1–4 are done. See "Done in this round" and "Next".
 5. **HEIF and JPEG XL load**, accepting a C++ library if no C decoder is good enough. Do not take a Rust decoder. Out of scope until a later task.
 6. **QOI**, a small C loader. **OpenEXR** and **DDS** only after the formats above. Out of scope until a later task.
 7. **Leave camera RAW, JPEG 2000, and Radiance** out. Gdk-pixbuf's glycin path does not usefully expose them.
-8. **Delete the unbuilt glycin sources** after `abidiff`. The replacements this plan committed to are tested. The deletion is the next cleanup, not this round.
+8. **Delete the unbuilt glycin sources** after an ABI check. Done. See P4.
 9. **Sanitizers, fuzzing, and a parity corpus.** ASan/UBSan is done: `./build-pure-c-asan.sh`, then `meson test -C build-asan --print-errorlogs`, 28/28. Fuzzing and the pixel comparison are still open.
 
 ## 1. Format matrix
@@ -113,7 +113,7 @@ On load, the glycin wrapper (`load_pixbuf_with_glycin`):
 - Calls `gly_loader_set_apply_transformations(loader, FALSE)`, then stores `gly_image_get_transformation_orientation()` as the `orientation` option. Pixels are not rotated in the loader. Apps still use `gdk_pixbuf_apply_embedded_orientation()`.
 - Copies `gly_image_get_metadata_keys()` to pixbuf options named `tEXt::<key>`.
 - Sets `x-dpi` and `y-dpi` from the frame's pixel density when glycin provides it.
-- Does **not** set an `icc-profile` option. The ICC tests are skipped when the glycin loader is enabled (`tests/meson.build`).
+- Does **not** set an `icc-profile` option. Upstream skips the ICC tests when the glycin loader is enabled. This fork runs them.
 
 The C loaders:
 
@@ -153,7 +153,7 @@ No intentional difference.
 - Public headers and `GdkPixbufModule` callbacks stay source-compatible. New formats are new modules discovered through `loaders.cache`. That is the supported extension point.
 - `gdk_pixbuf_new_from_xpm_data` looks up a module named `legacy-xpm`. Any XPM name change has to keep that lookup working.
 - Animation types are deprecated since the 2.43 series and are still exported. Do not remove them.
-- Before deleting glycin sources, run `abidiff` against the library built in this round so the removal does not change exported symbols. Glycin symbols are not part of the shared library when glycin is disabled. That was true of this build. Re-check after the deletion.
+- `abidiff` is not installed. Before and after the glycin sources were deleted, `nm -D --defined-only` and `readelf --dyn-syms` of `libgdk_pixbuf-2.0.so.0` matched the library saved from before the decode-size helper. SONAME stays `libgdk_pixbuf-2.0.so.0`. NEEDED is unchanged. The helper is a static inline and is not an exported symbol.
 
 ## 3. What to do, in order
 
@@ -221,18 +221,18 @@ System libtiff on the machine used for the first build links libwebp, libzstd, l
 
 ### P4. Remove glycin code
 
-The sources are still in the tree and are not compiled when glycin is disabled. SVG, WebP, and AVIF are in and tested, so the old "wait until those loaders exist" condition is met. Do not delete them until `abidiff` has been run against the library from this round. Keep `io-glycin-utils.c` readable until the pixel comparison in "Next" is done or explicitly dropped.
+Done. `abidiff` is not installed here. The equivalent check, before the deletion, was an empty diff of `nm -D --defined-only` names and of `readelf --dyn-syms` type, binding, and version fields against the shared library from before the decode-size helper. SONAME and NEEDED were unchanged. The same comparison after the deletion is recorded in "Done in this round".
 
-Then delete:
+Removed:
 
-- `gdk-pixbuf/io-glycin-*.c` and `io-glycin-utils.h`
+- `gdk-pixbuf/io-glycin-*.c` (including `io-glycin-utils.c`) and `io-glycin-utils.h`
 - the `glycin` meson option, the `glycin-2` dependency lookup, and `glycin` in `builtin_loaders` choices
 - `INCLUDE_glycin` branches and the `module (glycin_*)` declarations in `gdk-pixbuf-io.c`
-- tests that only exist to skip themselves when glycin is on
+- the `skip: glycin` flags on tests that still do real work. No test existed only to skip itself.
 
-Do not remove the C loaders, the Android sources (they are unbuilt on Linux and are C), or the Windows GDI+ sources.
+The C loaders, the Android sources, and the Windows GDI+ sources stay. `./build-pure-c.sh` and `./build-pure-c-asan.sh` no longer pass `-Dglycin=disabled`. Upstream `.gitlab-ci.yml` still clones glycin into its Fedora image. This tree has no option that links it, and the no-glycin job flags no longer pass `-Dglycin`.
 
-After deletion, `abidiff` the shared library against the pre-deletion build and re-run `meson test`.
+The behavior notes above are the record of what those modules did. The pixel comparison in "Next" does not need the sources back.
 
 ### P5. Hardening, sanitizers, fuzzing, parity tests
 

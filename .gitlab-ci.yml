@@ -21,7 +21,7 @@ variables:
   FDO_UPSTREAM_REPO: GNOME/gdk-pixbuf
   CCACHE_DIR: _ccache
   COMMON_MESON_FLAGS: "-Dwerror=true -Dglib:werror=false"
-  LOADERS_NO_GLYCIN_FLAGS: "-Dpng=enabled -Djpeg=enabled -Dtiff=enabled -Dgif=enabled -Dothers=enabled -Dglycin=disabled"
+  LOADERS_NO_GLYCIN_FLAGS: "-Dpng=enabled -Djpeg=enabled -Dtiff=enabled -Dgif=enabled -Dothers=enabled"
   MESON_TEST_TIMEOUT_MULTIPLIER: 3
 
 workflow:
