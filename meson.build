@@ -450,6 +450,36 @@ add_project_arguments([ '-DHAVE_CONFIG_H=1' ], language: 'c')
 
 root_inc = include_directories('.')
 
+# fuzzing=none leaves this empty, so the normal and ASan builds do not
+# link a fuzzer runtime. libfuzzer mode compiles every C file with
+# -fsanitize=fuzzer-no-link. Shared modules then have undefined coverage
+# symbols (-Db_lundef=false). query-loaders dlopens those modules while
+# building loaders.cache, so the tools link the no-main runtime and
+# export it. The fuzz executables link -fsanitize=fuzzer instead.
+fs = import('fs')
+fuzzing = get_option('fuzzing')
+fuzz_tool_link_args = []
+if fuzzing == 'libfuzzer'
+  fuzz_runtime = get_option('fuzz_runtime')
+  if cc.get_id() != 'clang'
+    error('fuzzing=libfuzzer needs clang. ./build-fuzz.sh selects it.')
+  endif
+  if get_option('b_lundef')
+    error('fuzzing=libfuzzer needs -Db_lundef=false so instrumented modules may reference the libFuzzer runtime')
+  endif
+  if fuzz_runtime == '' or not fs.exists(fuzz_runtime)
+    error('fuzzing=libfuzzer needs -Dfuzz_runtime pointing at libclang_rt.fuzzer_no_main.a')
+  endif
+  if not cc.has_argument('-fsanitize=fuzzer-no-link')
+    error('This clang does not accept -fsanitize=fuzzer-no-link')
+  endif
+  # GObject calls signal handlers through a void (*)(void *, ...) marshal.
+  # The handlers are declared with the real instance type (GdkPixbufLoader *).
+  # UBSan's function check aborts on a valid ANI. It is not a loader bug.
+  add_project_arguments(['-fsanitize=fuzzer-no-link', '-fno-sanitize=function'], language: 'c')
+  fuzz_tool_link_args = ['-rdynamic', fuzz_runtime, '-lstdc++', '-pthread']
+endif
+
 # Auxiliary scripts
 gen_resources = find_program('build-aux/gen-resources.py')
 gen_installed_test = find_program('build-aux/gen-installed-test.py')
@@ -461,6 +491,10 @@ glib_compile_resources = find_program('glib-compile-resources')
 gnome = import('gnome')
 
 subdir('gdk-pixbuf')
+
+if fuzzing != 'none' and not meson.is_cross_build()
+  subdir('fuzz')
+endif
 
 # i18n
 subdir('po')
@@ -523,6 +557,7 @@ summary({
     'Relocatable': relocatable,
     'Build tests': get_option('tests'),
     'Installed tests': get_option('installed_tests'),
+    'Fuzzing': fuzzing,
   },
   section: 'Build',
   bool_yn: true,

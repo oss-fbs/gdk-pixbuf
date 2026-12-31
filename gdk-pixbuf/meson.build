@@ -391,6 +391,7 @@ foreach bin: gdkpixbuf_bin
                    dependencies: gdkpixbuf_dep,
                    include_directories: [ root_inc, gdk_pixbuf_inc ],
                    c_args: common_cflags + gdk_pixbuf_cflags,
+                   link_args: fuzz_tool_link_args,
                    install: true)
   meson.override_find_program(bin_name, bin)
 
