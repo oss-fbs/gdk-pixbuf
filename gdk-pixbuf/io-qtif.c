@@ -5,6 +5,7 @@
  * other GDK pixbuf modules to decode the image data.
  *
  * Copyright (C) 2008 Kevin Peng
+ * Copyright (C) 2026 Randy Butler
  *
  * Authors: Kevin Peng <kevin@zycomtech.com>
  *

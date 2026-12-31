@@ -21,8 +21,8 @@
  * You should have received a copy of the GNU Lesser General Public
  * License along with this library; if not, see <http://www.gnu.org/licenses/>.
  *
- * Adapted from oss-fbs/librsvg gdk-pixbuf-loader/io-svg.c. Link the pure-C
- * librsvg (2.63 or newer). Do not link GNOME's Rust librsvg.
+ * Adapted from oss-fbs/librsvg gdk-pixbuf-loader/io-svg.c. Link a C
+ * librsvg (2.63 or newer). Do not link a Rust librsvg.
  * RSVG_HANDLE_FLAG_UNLIMITED is not set, so librsvg's default limits stay.
  */
 

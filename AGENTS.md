@@ -1,80 +1,69 @@
-# GdkPixbuf pure-C fork
+# AGENTS.md — gdk-pixbuf C library fork
 
-This tree is a fork of GNOME gdk-pixbuf that stays pure C.
+**Developer only.** This file and `PLAN.md` are for developers working in this checkout.
 
-## Goals
+- Do not mention them in `README`, `NEWS`, `INSTALL`, HTML, man pages, or other user-facing files.
+- Do not include them in distribution tarballs or upload them to GitHub.
 
-- Keep the existing public C API and ABI (`libgdk_pixbuf-2.0.so.0`, loader directory `gdk-pixbuf-2.0/2.10.0`).
-- Keep and maintain the in-tree C loaders.
-- No Rust, no glycin, and no glycin-related dependency at build or runtime.
-- Match practical behavior of current glycin-enabled gdk-pixbuf where that can be done in C. The roadmap in `PLAN.md` is done. WebP (including a finite loop count), AVIF (including animation), and SVG are implemented. Remaining differences are listed in `PLAN.md` and `tests/parity-notes.md`. Do not change a C loader to hide one of those differences unless a task says so. Do not add HEIC, JPEG XL, QOI, OpenEXR, DDS, RAW, JPEG 2000, or Radiance unless a later task puts them in scope. The glycin loader sources and the glycin meson option have been removed.
-- No sandboxing inside the library. Bound allocations, soft-fail with `GError`, keep parsers tight. Callers may sandbox. The decode-size budget is `gdk_pixbuf_check_decode_size()`: a side must be in 1..65535 and `width * height * n_channels` must fit in 1 GiB.
+Goal: maintain a C library that provides the existing gdk-pixbuf C API and ABI while using the in-tree C loaders. No Rust is required.
 
-The base is stable tag **2.44.8** (`0bd66153abb6bd548febb82337db79cbefe694b0`), plus two C fixes cherry-picked from upstream master:
+The public name, soname, and pkg-config module stay those of gdk-pixbuf for ABI compatibility.
 
-- `efe658674` jpeg: clear the ICC buffer size when freeing it
-- `7c399d4d5` pixbuf: don't overflow a signed size in `gdk_pixbuf_constructed`
+## Language & dependency rules
 
-Upstream has not removed the C loaders on 2.44.8 or on master as of `f46494e2c`. Glycin is optional there and is the Linux default. This fork removes that option and those sources.
+- C only.
+- No Rust is required at build or runtime.
+- Prefer the existing in-tree C loaders. External loaders must not require Rust.
+- Never install the built libraries into the live system prefix. Use a staging prefix or DESTDIR only.
+- Prefer plain wording: **C library**. Do not use “pure C” in this file or in public documents.
 
-## Git
+## Untrusted input
 
-- Branch: `pure-c`
-- Remote `upstream`: `https://gitlab.gnome.org/GNOME/gdk-pixbuf.git`, push URL `DISABLED`
-- Do not push, and do not create a GitHub repository, unless the user asks.
-- Do not install this library onto the system. The build prefix is `./prefix`. Private libavif and oss-fbs librsvg install into `./deps/prefix`. Neither directory is committed.
+Treat image files and data buffers as untrusted. Soft-fail with `GError` where the API supports it. Do not abort or assert on attacker-controlled bytes.
 
-## Build and test
+- Check lengths, counts, and dimensions before allocate or copy.
+- Use checked size math. Reject overflow.
+- Prefer fail-with-error over unbounded allocation.
+- Do not add a decoder without a bound.
 
-```sh
-./build-pure-c.sh
-meson test -C build --print-errorlogs
-```
+## Copyright notices
 
-Optional ASan and UBSan build. It does not reconfigure `build/` and it does not install. Run `./build-pure-c.sh` once first so `./deps/prefix` exists. The script unsets `LD_PRELOAD` (a preloaded `libgtk3-nocsd` makes ASan refuse to start) and passes `-Db_sanitize=address,undefined` with the same loader flags as the default script.
+- Every new file, and every file this project updates, gets `Copyright (C) 2026 Randy Butler`.
+- Keep existing copyright lines. Add; do not replace.
+- After the copyright line(s), include the appropriate license notice for the file.
 
-```sh
-./build-pure-c-asan.sh
-meson test -C build-asan --print-errorlogs
-```
+This is a developer rule. Do not copy it into `README` or `NEWS`.
 
-Optional libFuzzer build, one `LLVMFuzzerTestOneInput` per built loader. It does not reconfigure `build/` or `build-asan/`, and it does not install. It needs clang and the private libraries from `./build-pure-c.sh`. `./build-pure-c.sh` and `./build-pure-c-asan.sh` leave `-Dfuzzing=none` and do not need a fuzzer. Android and GDI+ are not built here, so they have no target.
+## Privacy & public packaging
 
-```sh
-./build-fuzz.sh
-export GDK_PIXBUF_MODULE_FILE="$PWD/build-fuzz/gdk-pixbuf/loaders.cache"
-export LD_LIBRARY_PATH="$PWD/build-fuzz/gdk-pixbuf:$PWD/deps/prefix/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
-unset LD_PRELOAD
-export ASAN_OPTIONS='halt_on_error=1:abort_on_error=1:print_summary=1:allocator_may_return_null=1:max_allocation_size_mb=100:soft_rss_limit_mb=512'
-export UBSAN_OPTIONS='halt_on_error=1:abort_on_error=1:print_summary=1:print_stacktrace=1'
-mkdir -p corpus/png
-./build-fuzz/fuzz/fuzz-png corpus/png -max_len=4194304
-```
+- Public name: **Randy Butler** only.
+- Public contact: **oss@familybusinesssoftware.com** only.
+- No private paths in public docs or packaging.
+- `AGENTS.md` and `PLAN.md` stay developer-only: not in README/NEWS/INSTALL, not in distribution tarballs, not uploaded to GitHub.
+- `.gitattributes` marks both `export-ignore`. `build-aux/dist.py` deletes them from the dist tree. `meson dist` archives that tree, and the GitLab dist job publishes that archive.
 
-`./build-pure-c.sh` is safe to re-run. It reconfigures `build/` if that directory already exists. It builds private libavif (dav1d + libaom, rav1e off) when `./deps/prefix` does not already have it, configures gdk-pixbuf, and, if oss-fbs librsvg 2.63.5 is not already in `./deps/prefix`, installs a staging gdk-pixbuf into `./prefix` and builds librsvg against that staging tree. The final configure enables the SVG loader. Meson records `PKG_CONFIG_PATH` only on the first setup of a build directory, so the script passes `-Dpkg_config_path` with `./deps/prefix` first. Without that, a reconfigure links Debian's Rust librsvg 2.60 and the distro libavif.
+## Build rules
 
-The script refuses a prefix of `/`, `/usr`, or `/usr/local`. Do not `ninja install` into the system.
+- All installation must go to a private prefix or DESTDIR. Do not install into `/usr` or the live system.
+- Keep the public name, soname, and pkg-config module of gdk-pixbuf for ABI compatibility.
+- Document the exact meson options that produce the C-loader configuration so later sessions can reproduce it.
 
-Defaults and the script enable png, jpeg, tiff, gif, the other in-tree loaders (ani, bmp, icns, ico, pnm, qtif, tga, xbm, xpm), the legacy XPM loader used by `gdk_pixbuf_new_from_xpm_data`, WebP, AVIF, and SVG. They disable the Android loader. There is no glycin meson option. PNG and JPEG are built into the library. The other loaders are shared modules. The C thumbnailer is built.
+## Documentation
 
-Optional meson features, default `auto`, forced on by the script:
+- `NEWS` records only user- and packager-visible changes.
+- Do not put internal build policy in `NEWS`.
+- User-facing files describe the library as a C library that provides the gdk-pixbuf API and the same practical functionality as the current version, with no Rust required.
+- Do not mention `PLAN.md` or other internal files in `README` or `NEWS`.
 
-- `-Dwebp`: system libwebp and libwebpdemux. The WebP test also links libwebpmux.
-- `-Davif`: private libavif from `./deps/prefix`, plus system dav1d and libaom. Do not point this at the distro libavif. That library NEEDs librav1e, SVT-AV1, and libgav1.
-- `-Dsvg`: private oss-fbs librsvg from `./deps/prefix`. That library NEEDs the usual GLib, cairo, Pango, libxml2, and its image decoders (libpng, libjpeg, giflib, libwebp). Do not point this at system librsvg 2.60.
+## Current snapshot
 
-To confirm the link line after a build:
+- This tree is a C library fork of gdk-pixbuf 2.44.8.
+- In-tree C loaders are enabled.
+- SVG loading uses the C oss-fbs librsvg.
+- See the internal roadmap notes for remaining differences from a glycin-enabled build. Those differences are left as they are unless a task says otherwise.
 
-```sh
-readelf -d build/gdk-pixbuf/libgdk_pixbuf-2.0.so.0 build/gdk-pixbuf/libpixbufloader-*.so | grep NEEDED
-```
+## Further reading
 
-There should be no `libglycin` and no Rust runtime. `libpixbufloader-avif.so` must resolve `libavif.so.16` under `./deps/prefix`, and `libpixbufloader-svg.so` must resolve `librsvg-2.so.2` there. System libtiff may pull libwebp, libzstd, and Lerc, which needs libstdc++. That is the distro TIFF library, not glycin. This machine's HarfBuzz, pulled in through Pango for SVG text, does not NEEDED libstdc++.
-
-## While working
-
-- Preserve exported symbols, header layouts, and the module ABI. Deprecated animation APIs stay.
-- A new format is a new loader module, not a change to `GdkPixbuf`.
-- Do not add a glycin dependency, subproject, or wrap. The meson option is gone.
-- Security fixes in the C loaders and in core pixbuf code should be taken from upstream. Glycin-only commits are behavior notes, not code to merge.
-- Read `PLAN.md` before adding a format or changing loader policy.
+- `README` — what this tree is (C library, same practical functionality, no Rust required).
+- `NEWS` — user-visible changelog.
+- Internal: `PLAN.md` (roadmap and remaining differences).

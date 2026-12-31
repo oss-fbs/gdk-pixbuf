@@ -1,0 +1,8 @@
+# Copyright (C) 2026 Randy Butler
+# Licensed under the GNU Lesser General Public License version 2.1 or later.
+# See COPYING.
+#
+# Developer-only notes. git archive, which meson dist uses, omits them.
+# build-aux/dist.py removes them again before the archive is packed.
+AGENTS.md export-ignore
+PLAN.md export-ignore

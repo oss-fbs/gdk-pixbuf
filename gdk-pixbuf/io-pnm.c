@@ -2,6 +2,7 @@
 /* GdkPixbuf library - PNM image loader
  *
  * Copyright (C) 1999 Red Hat, Inc.
+ * Copyright (C) 2026 Randy Butler
  *
  * Authors: Jeffrey Stedfast <fejj@helixcode.com>
  *          Michael Fulbright <drmike@redhat.com>

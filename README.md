@@ -5,6 +5,9 @@ GdkPixbuf is a library that loads image data in various formats and stores
 it as linear buffers in memory. The buffers can then be scaled, composited,
 modified, saved, or rendered.
 
+This tree is a C library. It provides the same practical functionality as
+the current gdk-pixbuf. No Rust is required.
+
 GdkPixbuf can load image data encoded in different formats, such as:
 
  - PNG

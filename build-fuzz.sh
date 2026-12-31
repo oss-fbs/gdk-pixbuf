@@ -1,16 +1,31 @@
 #!/bin/sh
-# Per-loader libFuzzer build of the pure-C fork.
+# Copyright (C) 2026 Randy Butler
+#
+# This program is free software; you can redistribute it and/or modify
+# it under the terms of the GNU Lesser General Public License as published
+# by the Free Software Foundation; either version 2.1 of the License, or
+# (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+# Lesser General Public License for more details.
+#
+# You should have received a copy of the GNU Lesser General Public
+# License along with this program; if not, see <http://www.gnu.org/licenses/>.
+#
+# Per-loader libFuzzer build of this C library.
 #
 #   ./build-fuzz     this build (never ./build or ./build-asan)
 #   ./prefix-fuzz    prefix meson records; this script does not install
-#   ./deps/prefix    private libavif and oss-fbs librsvg from ./build-pure-c.sh
+#   ./deps/prefix    private libavif and a C librsvg from the default build
 #
 # Does not modify ./build, ./prefix, ./build-asan, or ./prefix-asan.
 # Does not push, and does not install. Re-runnable.
 #
-# ./build-pure-c.sh and ./build-pure-c-asan.sh leave -Dfuzzing=none and
+# The default build and the sanitizer build leave -Dfuzzing=none and
 # do not need clang or libFuzzer. This script does. It needs the private
-# libraries, so run ./build-pure-c.sh once first.
+# libraries, so run the default build once first.
 #
 # Each target is LLVMFuzzerTestOneInput for one loader. It feeds
 # GdkPixbufLoader (begin_load, load_increment, stop_load). The loader
@@ -70,7 +85,7 @@ pc() {
 if [ "$(pc "$deps/lib/pkgconfig" --variable=prefix libavif 2>/dev/null || true)" != "$deps" ] \
    || [ "$(pc "$deps/lib/pkgconfig" --variable=prefix librsvg-2.0 2>/dev/null || true)" != "$deps" ]; then
   echo "private libavif and oss-fbs librsvg are not in $deps" >&2
-  echo "run ./build-pure-c.sh first" >&2
+  echo "run the default build script once first" >&2
   exit 1
 fi
 if ! pc "$deps/lib/pkgconfig" --exists 'librsvg-2.0 >= 2.63'; then
@@ -214,7 +229,7 @@ run_one "$builddir/fuzz/fuzz-ani" "$root/tests/test-animation.ani"
 printf '<svg xmlns="http://www.w3.org/2000/svg" width="2" height="2"/>' > "$smoke/tiny.svg"
 run_one "$builddir/fuzz/fuzz-svg" "$smoke/tiny.svg"
 
-echo "pure-c fuzz build finished ($found targets)"
+echo "fuzz build finished ($found targets)"
 echo "  gdk-pixbuf: $builddir"
 echo "  prefix:     $fuzz_stage (not installed)"
 echo "  runtime:    $runtime"

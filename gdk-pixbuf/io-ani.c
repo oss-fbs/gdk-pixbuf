@@ -2,6 +2,7 @@
 /* GdkPixbuf library - ANI image loader
  *
  * Copyright (C) 2002 The Free Software Foundation
+ * Copyright (C) 2026 Randy Butler
  *
  * Authors: Matthias Clasen <maclas@gmx.de>
  *

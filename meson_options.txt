@@ -1,3 +1,7 @@
+# Copyright (C) 2026 Randy Butler
+# Licensed under the GNU Lesser General Public License version 2.1 or later.
+# See COPYING.
+
 option('png',
        description: 'Enable PNG loader (requires libpng)',
        type: 'feature',
@@ -31,7 +35,7 @@ option('avif',
        type: 'feature',
        value: 'auto')
 option('svg',
-       description: 'Enable SVG loader (requires pure-C librsvg >= 2.63, for example oss-fbs/librsvg). Optional. System librsvg 2.60 is Rust and is rejected by the version check.',
+       description: 'Enable SVG loader (requires a C librsvg >= 2.63, for example oss-fbs/librsvg). Optional. librsvg 2.60 is Rust and is rejected by the version check.',
        type: 'feature',
        value: 'auto')
 option('builtin_loaders',
@@ -88,7 +92,7 @@ option('legacy_xpm',
        type: 'feature',
        value: 'enabled')
 option('fuzzing',
-       description: 'Per-loader fuzz targets. none is the default used by ./build-pure-c.sh and ./build-pure-c-asan.sh. standalone adds a file-reading main. libfuzzer needs clang, -Db_lundef=false, and -Dfuzz_runtime. ./build-fuzz.sh sets those.',
+       description: 'Per-loader fuzz targets. none is the default. standalone adds a file-reading main. libfuzzer needs clang, -Db_lundef=false, and -Dfuzz_runtime.',
        type: 'combo',
        choices: ['none', 'standalone', 'libfuzzer'],
        value: 'none')

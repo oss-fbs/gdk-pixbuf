@@ -1,15 +1,30 @@
 #!/bin/sh
-# AddressSanitizer and UndefinedBehaviorSanitizer build of the pure-C fork.
+# Copyright (C) 2026 Randy Butler
+#
+# This program is free software; you can redistribute it and/or modify
+# it under the terms of the GNU Lesser General Public License as published
+# by the Free Software Foundation; either version 2.1 of the License, or
+# (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+# Lesser General Public License for more details.
+#
+# You should have received a copy of the GNU Lesser General Public
+# License along with this program; if not, see <http://www.gnu.org/licenses/>.
+#
+# AddressSanitizer and UndefinedBehaviorSanitizer build of this C library.
 #
 #   ./build-asan     this build (never ./build)
 #   ./prefix-asan    prefix recorded by meson; this script does not install
-#   ./deps/prefix    private libavif and oss-fbs librsvg from ./build-pure-c.sh
+#   ./deps/prefix    private libavif and a C librsvg from the default build
 #
-# Does not modify ./build, ./prefix, or ./build-pure-c.sh. Does not push,
-# and does not install into the system prefix. Re-runnable.
+# Does not modify ./build or ./prefix. Does not push, and does not install
+# into the system prefix. Re-runnable.
 #
 # The private libraries are not rebuilt here. They stay unsanitized so the
-# default build keeps the copies it already links. Run ./build-pure-c.sh
+# default build keeps the copies it already links. Run the default build
 # once before this script if ./deps/prefix is missing.
 set -eu
 cd "$(dirname "$0")"
@@ -38,7 +53,7 @@ pc() {
 if [ "$(pc "$deps/lib/pkgconfig" --variable=prefix libavif 2>/dev/null || true)" != "$deps" ] \
    || [ "$(pc "$deps/lib/pkgconfig" --variable=prefix librsvg-2.0 2>/dev/null || true)" != "$deps" ]; then
   echo "private libavif and oss-fbs librsvg are not in $deps" >&2
-  echo "run ./build-pure-c.sh first" >&2
+  echo "run the default build script once first" >&2
   exit 1
 fi
 if ! pc "$deps/lib/pkgconfig" --exists 'librsvg-2.0 >= 2.63'; then
@@ -54,7 +69,7 @@ if strings "$deps/lib/librsvg-2.so.2" | grep -E 'rustc|rust_eh_personality' >/de
   exit 1
 fi
 
-# Same search order as ./build-pure-c.sh. deps first, then the staged
+# Same search order as the default build script. deps first, then the staged
 # gdk-pixbuf .pc that librsvg's Requires line names. Meson only reads
 # PKG_CONFIG_PATH into pkg_config_path on the first setup.
 stage_pc="$stage/lib/x86_64-linux-gnu/pkgconfig:$stage/lib/pkgconfig"
@@ -128,7 +143,7 @@ for so in "$lib" "$builddir"/gdk-pixbuf/libpixbufloader-*.so "$deps/lib/libavif.
   fi
 done
 
-echo "pure-c ASan/UBSan build finished"
+echo "ASan/UBSan build finished"
 echo "  gdk-pixbuf: $builddir"
 echo "  prefix:     $asan_stage (not installed)"
 echo "  libavif:    $(pc "$deps/lib/pkgconfig" --modversion libavif) at $deps (unsanitized)"
