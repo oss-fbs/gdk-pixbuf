@@ -62,7 +62,6 @@ pc_meson="$deps/lib/pkgconfig,$stage/lib/x86_64-linux-gnu/pkgconfig,$stage/lib/p
 
 meson_args="
   --prefix=$asan_stage
-  -Dglycin=disabled
   -Dandroid=disabled
   -Dpng=enabled
   -Djpeg=enabled
