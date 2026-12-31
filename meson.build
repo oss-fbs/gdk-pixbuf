@@ -334,7 +334,8 @@ if not others_opt.disabled()
   ]
 endif
 
-if not get_option('legacy_xpm').disabled()
+# others=enabled already includes xpm. Avoid listing it twice.
+if not get_option('legacy_xpm').disabled() and not enabled_loaders.contains('xpm')
   enabled_loaders += [
     'xpm',
   ]
