@@ -1,6 +1,24 @@
 # Plan: pure-C gdk-pixbuf, without glycin
 
-Status of branch `pure-c` after the decode-size budget, the glycin-source removal, the pixel comparison, AVIF animation, finite WebP loop counts, and per-loader fuzz targets. `./build-pure-c.sh` then `meson test -C build --print-errorlogs` is 28/28. `./build-pure-c-asan.sh` then `meson test -C build-asan --print-errorlogs` is 28/28. Those two scripts leave `-Dfuzzing=none` and do not need clang or libFuzzer. `./build-fuzz.sh` builds the targets in `build-fuzz/` and does not install. The library and the loader modules do not NEEDED glycin, a Rust runtime, rav1e, SVT-AV1, or libgav1. The sanitizer build adds `libasan` and `libubsan` on purpose. `build/` does not. `abidiff` is not installed. `nm -D` and `readelf --dyn-syms` of `libgdk_pixbuf-2.0.so.0` match the library from before the budget helper. The comparison did not change a C loader. Remaining differences are in `tests/parity-notes.md`.
+The original roadmap on branch `pure-c` is done. Loaders are C only. Glycin is not a build or runtime dependency, and the library does not NEEDED a Rust runtime, rav1e, SVT-AV1, or libgav1. The soname stays `libgdk_pixbuf-2.0.so.0`. In place: the shared decode-size budget (`gdk_pixbuf_check_decode_size()`, sides 1..65535, 1 GiB), the optional ASan/UBSan build, the pixel comparison, AVIF animation, finite WebP loop counts, and one libFuzzer target per built loader. HEIC / HEIF, JPEG XL, QOI, OpenEXR, DDS, camera RAW, JPEG 2000, Radiance, and GIF save stay out of scope.
+
+`./build-pure-c.sh` then `meson test -C build --print-errorlogs` is 28/28. `./build-pure-c-asan.sh` then `meson test -C build-asan --print-errorlogs` is 28/28. Those two scripts leave `-Dfuzzing=none`. `./build-fuzz.sh` builds the fuzz targets in `build-fuzz/` and does not install. The sanitizer build adds `libasan` and `libubsan` on purpose. `build/` does not. `abidiff` is not installed. `nm -D` and `readelf --dyn-syms` of `libgdk_pixbuf-2.0.so.0` match the library from before the budget helper.
+
+Known differences from a glycin-enabled gdk-pixbuf 2.44.8 are recorded in `tests/parity-notes.md`. The C loaders were not changed to hide them:
+
+- A file with no orientation tag gets `orientation=1` from glycin. The C loaders omit the option.
+- TIFF tag 6 is mirrored in the C buffer and reported as orientation 7, so `gdk_pixbuf_apply_embedded_orientation()` still works. Glycin returns the stored scanlines and option 6.
+- TIFF unassociated alpha is premultiplied by `TIFFReadRGBAImageOriented`. Glycin leaves those samples unassociated. `valid.1.tiff` is RGBA on the C side and RGB on the glycin side.
+- The C PNG and JPEG loaders set `icc-profile`. The glycin wrapper does not. The profile bytes stay.
+- An incremental PNG load misses `tEXt` chunks that follow `IDAT` (`tests/dpi.png`).
+- JPEG samples differ by at most 3 on the small fixtures. Sixteen samples in `bug753605-atsize.jpg` differ by 11–94. A requested size follows libjpeg's 1, 1/2, 1/4, or 1/8 scale and then `GdkPixbufLoader`. Glycin decodes at the requested size.
+- A GIF delay of 0 is reported as 100 ms. Glycin treats that image as static.
+- `valid.1.xpm` differs by at most 1 level per channel.
+- `valid.1.xbm` loads in C (20×20, hot spots 10, 10). The glycin wrapper rejects it. Its loader config has no content magic, and the wrapper sniffs a temporary file.
+- SVG text differs between oss-fbs librsvg 2.63.5 and Debian librsvg 2.60.0. A solid red SVG matched.
+- `bug775232.pnm` fails on both sides, with different error strings.
+
+AVIF animation and a finite WebP loop count were not in that corpus. Both are implemented on this branch. They were not re-checked against glycin.
 
 ## Decisions
 
@@ -49,7 +67,7 @@ Sources for the matrix and the behavior notes:
 
 ## Priority
 
-Items 1–4 are done. See "Done in this round" and "Next".
+Items 1–4, 8, and 9 are done. Items 5–7 stay out of scope. See "Done in this round".
 
 1. **Keep the ABI and take C security fixes.** Done for the two cherry-picks already on the branch and for CVE-2026-16768.
 2. **Repair small gaps in loaders we already build** (XPM file association, JPEG save DPI). Done.

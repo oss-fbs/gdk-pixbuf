@@ -114,8 +114,8 @@ The glycin-enabled gdk-pixbuf returns `Unsupported image format`. Its `image/x-x
 
 ## Not in this pass
 
-- AVIF animation. Both AVIF files are one frame. The C loader still returns the first frame only.
-- A finite WebP loop count. The WebP file is one lossless frame.
-- Fuzz targets.
+- AVIF animation. Both AVIF files in this corpus are one frame. A multi-frame sequence is now a `GdkPixbufAnimation` on this branch. Pixels and timing were not compared to glycin.
+- A finite WebP loop count. The WebP file in this corpus is one lossless frame. The C loader now honors a finite ANIM loop count. That was not compared to glycin.
+- Fuzz targets. Added later, one per built loader. They were not part of this comparison.
 - HEIC, JPEG XL, QOI, OpenEXR, DDS, camera RAW, JPEG 2000, and Radiance.
 - A file with CICP. The wrapper still does not convert ICC to sRGB. No Little CMS step was added.

@@ -1,9 +1,26 @@
 pure-c fork
 ===========
 
+Fork of 2.44.8 with the in-tree C loaders only. Glycin is not a build
+or runtime dependency. The remaining differences from a glycin-enabled
+gdk-pixbuf are in PLAN.md and tests/parity-notes.md. Loaders were not
+changed to hide them.
+
 - ico: Fix CVE-2026-16768. 4-bit and 8-bit icons no longer read past the
   palette when a pixel index does not name a stored color. An out-of-range
   index uses the first palette color. An empty palette is not indexed.
+- xpm: The `.xpm` extension is advertised again. The format name stays
+  `legacy-xpm`.
+- jpeg: Save accepts `x-dpi` and `y-dpi`.
+- svg: In-tree loader linked to the pure-C oss-fbs librsvg.
+- webp: Load, lossless save, animation, and a finite ANIM loop count.
+- avif: Load, save with `quality`, and animation for a multi-frame sequence.
+  One frame stays a still image.
+- A decoded image is limited to sides 1..65535 and 1 GiB
+  (`gdk_pixbuf_check_decode_size()`). Over-limit input soft-fails.
+- Optional ASan/UBSan build: `./build-pure-c-asan.sh`.
+- One libFuzzer target per built loader: `./build-fuzz.sh`. The default
+  build and the sanitizer build do not require a fuzzer.
 
 2.44.8
 ======
