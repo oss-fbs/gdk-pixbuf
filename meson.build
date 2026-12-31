@@ -401,6 +401,51 @@ if not tiff_opt.disabled() and not native_windows_loaders
   endif
 endif
 
+# Optional C loaders. These are not added to loaders_deps, so png/jpeg/tiff
+# modules do not link them. build-pure-c.sh turns the features on.
+webp_dep = disabler()
+webpdemux_dep = disabler()
+webpmux_dep = disabler()
+webp_loader_deps = []
+avif_dep = disabler()
+avif_loader_deps = []
+avif_libdir = ''
+rsvg_dep = disabler()
+svg_loader_deps = []
+rsvg_libdir = ''
+
+webp_opt = get_option('webp')
+if not webp_opt.disabled()
+  webp_dep = dependency('libwebp', required: webp_opt)
+  webpdemux_dep = dependency('libwebpdemux', required: webp_opt)
+  webpmux_dep = dependency('libwebpmux', required: webp_opt)
+  if webp_dep.found() and webpdemux_dep.found() and webpmux_dep.found()
+    enabled_loaders += 'webp'
+    webp_loader_deps = [webp_dep, webpdemux_dep]
+  endif
+endif
+
+avif_opt = get_option('avif')
+if not avif_opt.disabled()
+  avif_dep = dependency('libavif', version: '>= 1.0', required: avif_opt)
+  if avif_dep.found()
+    enabled_loaders += 'avif'
+    avif_loader_deps = [avif_dep]
+    avif_libdir = avif_dep.get_variable(pkgconfig: 'libdir', default_value: '')
+  endif
+endif
+
+svg_opt = get_option('svg')
+if not svg_opt.disabled()
+  # >= 2.63 keeps GNOME's Rust librsvg 2.60 from being selected.
+  rsvg_dep = dependency('librsvg-2.0', version: '>= 2.63', required: svg_opt)
+  if rsvg_dep.found()
+    enabled_loaders += 'svg'
+    svg_loader_deps = [rsvg_dep]
+    rsvg_libdir = rsvg_dep.get_variable(pkgconfig: 'libdir', default_value: '')
+  endif
+endif
+
 # Determine whether we enable application bundle relocation support, and we use
 # this always on Windows
 if host_system == 'windows'

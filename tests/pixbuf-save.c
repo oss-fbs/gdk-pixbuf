@@ -164,6 +164,64 @@ test_save_options (void)
   g_object_unref (ref);
 }
 
+static GdkPixbufFormat *
+format_by_name (const char *name)
+{
+  GSList *formats, *l;
+  GdkPixbufFormat *found = NULL;
+
+  formats = gdk_pixbuf_get_formats ();
+  for (l = formats; l != NULL; l = l->next)
+    {
+      char *format_name = gdk_pixbuf_format_get_name (l->data);
+
+      if (g_strcmp0 (format_name, name) == 0)
+        found = l->data;
+      g_free (format_name);
+    }
+  g_slist_free (formats);
+  return found;
+}
+
+static void
+test_save_jpeg_dpi (void)
+{
+  GError *error = NULL;
+  GdkPixbuf *src, *out;
+  GdkPixbufFormat *format;
+
+  if (!format_supported ("jpeg"))
+    {
+      g_test_skip ("format not supported");
+      return;
+    }
+
+  format = format_by_name ("jpeg");
+  g_assert_nonnull (format);
+  g_assert_true (gdk_pixbuf_format_is_save_option_supported (format, "x-dpi"));
+  g_assert_true (gdk_pixbuf_format_is_save_option_supported (format, "y-dpi"));
+
+  src = gdk_pixbuf_new (GDK_COLORSPACE_RGB, FALSE, 8, 8, 8);
+  gdk_pixbuf_fill (src, 0x112233ff);
+
+  /* Both densities have to be set. The writer skips the marker otherwise. */
+  gdk_pixbuf_save (src, "pixbuf-jpeg-dpi.jpg", "jpeg", &error,
+                   "quality", "90",
+                   "x-dpi", "300",
+                   "y-dpi", "600",
+                   NULL);
+  g_assert_no_error (error);
+
+  out = gdk_pixbuf_new_from_file ("pixbuf-jpeg-dpi.jpg", &error);
+  g_assert_no_error (error);
+  g_assert_cmpstr (gdk_pixbuf_get_option (out, "x-dpi"), ==, "300");
+  g_assert_cmpstr (gdk_pixbuf_get_option (out, "y-dpi"), ==, "600");
+
+  g_object_unref (out);
+  g_object_unref (src);
+  g_unlink ("pixbuf-jpeg-dpi.jpg");
+}
+
 int
 main (int argc, char **argv)
 {
@@ -172,6 +230,7 @@ main (int argc, char **argv)
   g_test_add_func ("/pixbuf/save/roundtrip", test_save_roundtrip);
   g_test_add_func ("/pixbuf/save/options", test_save_options);
   g_test_add_func ("/pixbuf/save/ico", test_save_ico);
+  g_test_add_func ("/pixbuf/save/jpeg-dpi", test_save_jpeg_dpi);
 
   return g_test_run ();
 }

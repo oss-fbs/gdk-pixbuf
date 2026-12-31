@@ -645,6 +645,15 @@ gdk_pixbuf_io_init_builtin (void)
 #ifdef INCLUDE_qtif
         load_one_builtin_module (qtif);
 #endif
+#ifdef INCLUDE_webp
+        load_one_builtin_module (webp);
+#endif
+#ifdef INCLUDE_avif
+        load_one_builtin_module (avif);
+#endif
+#ifdef INCLUDE_svg
+        load_one_builtin_module (svg);
+#endif
 #ifdef INCLUDE_gdiplus
         /* We don't bother having the GDI+ loaders individually selectable
          * for building in or not.
@@ -720,6 +729,9 @@ module (png);
 module (jpeg);
 module (gif);
 module (ico);
+module (webp);
+module (avif);
+module (svg);
 module (ani);
 module (xpm);
 module (tiff);
@@ -870,6 +882,15 @@ gdk_pixbuf_load_module_unlocked (GdkPixbufModule *image_module,
 #endif
 #ifdef INCLUDE_qtif
         try_module (qtif,qtif);
+#endif
+#ifdef INCLUDE_webp
+        try_module (webp,webp);
+#endif
+#ifdef INCLUDE_avif
+        try_module (avif,avif);
+#endif
+#ifdef INCLUDE_svg
+        try_module (svg,svg);
 #endif
 
 #undef try_module

@@ -118,7 +118,22 @@ installed_tests = {
   'pixbuf-area-updated': {
     'suites': ['slow'],
   },
+  'pixbuf-xpm': { 'suites': ['format'] },
+  'pixbuf-ico-palette': { 'suites': ['security'] },
+  'pixbuf-avif': { 'suites': ['io'] },
+  'pixbuf-svg': { 'suites': ['format'] },
 }
+
+# The WebP test encodes an animation with libwebpmux. Skip the binary when
+# that loader was not built. The other new tests skip themselves at runtime.
+if enabled_loaders.contains('webp')
+  installed_tests += {
+    'pixbuf-webp': {
+      'suites': ['io'],
+      'dependencies': [webp_dep, webpdemux_dep, webpmux_dep],
+    },
+  }
+endif
 
 test_data = [
   'test-image.png',
@@ -162,10 +177,17 @@ test_env = environment()
 test_env.set('G_TEST_SRCDIR', meson.current_source_dir())
 test_env.set('G_TEST_BUILDDIR', meson.current_build_dir())
 test_env.set('GDK_PIXBUF_MODULE_FILE', loaders_cache.full_path())
+if avif_libdir != ''
+  test_env.prepend('LD_LIBRARY_PATH', avif_libdir)
+endif
+if rsvg_libdir != ''
+  test_env.prepend('LD_LIBRARY_PATH', rsvg_libdir)
+endif
 
 foreach test_name, test_data: installed_tests
   test_sources = [ test_name + '.c', 'test-common.c' ]
   test_suites = test_data.get('suites', [])
+  extra_deps = test_data.get('dependencies', [])
   needs_resources = test_data.get('needs_resources', false)
   if needs_resources
     test_sources += [ resources_c, resources_h ]
@@ -188,7 +210,7 @@ foreach test_name, test_data: installed_tests
   )
 
   test_bin = executable(test_name, test_sources,
-    dependencies: test_deps,
+    dependencies: test_deps + extra_deps,
     include_directories: [ root_inc, gdk_pixbuf_inc, ],
     c_args: common_cflags,
     install: get_option('installed_tests'),

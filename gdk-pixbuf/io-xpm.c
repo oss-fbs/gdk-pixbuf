@@ -836,6 +836,7 @@ MODULE_ENTRY (fill_info) (GdkPixbufFormat *info)
 		NULL
 	};
 	static const gchar *extensions[] = {
+		"xpm",
 		NULL
 	};
 

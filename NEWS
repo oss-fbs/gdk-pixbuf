@@ -1,3 +1,10 @@
+pure-c fork
+===========
+
+- ico: Fix CVE-2026-16768. 4-bit and 8-bit icons no longer read past the
+  palette when a pixel index does not name a stored color. An out-of-range
+  index uses the first palette color. An empty palette is not indexed.
+
 2.44.8
 ======
 
