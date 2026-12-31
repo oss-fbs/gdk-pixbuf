@@ -18,14 +18,14 @@
 #
 #   ./build-fuzz     this build (never ./build or ./build-asan)
 #   ./prefix-fuzz    prefix meson records; this script does not install
-#   ./deps/prefix    private libavif and a C librsvg from the default build
+#   ./deps/prefix    private libavif and a C librsvg from ./build.sh
 #
 # Does not modify ./build, ./prefix, ./build-asan, or ./prefix-asan.
 # Does not push, and does not install. Re-runnable.
 #
-# The default build and the sanitizer build leave -Dfuzzing=none and
+# ./build.sh and ./build-asan.sh leave -Dfuzzing=none and
 # do not need clang or libFuzzer. This script does. It needs the private
-# libraries, so run the default build once first.
+# libraries, so run ./build.sh once first.
 #
 # Each target is LLVMFuzzerTestOneInput for one loader. It feeds
 # GdkPixbufLoader (begin_load, load_increment, stop_load). The loader
@@ -85,7 +85,7 @@ pc() {
 if [ "$(pc "$deps/lib/pkgconfig" --variable=prefix libavif 2>/dev/null || true)" != "$deps" ] \
    || [ "$(pc "$deps/lib/pkgconfig" --variable=prefix librsvg-2.0 2>/dev/null || true)" != "$deps" ]; then
   echo "private libavif and oss-fbs librsvg are not in $deps" >&2
-  echo "run the default build script once first" >&2
+  echo "run ./build.sh once first" >&2
   exit 1
 fi
 if ! pc "$deps/lib/pkgconfig" --exists 'librsvg-2.0 >= 2.63'; then

@@ -18,13 +18,13 @@
 #
 #   ./build-asan     this build (never ./build)
 #   ./prefix-asan    prefix recorded by meson; this script does not install
-#   ./deps/prefix    private libavif and a C librsvg from the default build
+#   ./deps/prefix    private libavif and a C librsvg from ./build.sh
 #
 # Does not modify ./build or ./prefix. Does not push, and does not install
 # into the system prefix. Re-runnable.
 #
 # The private libraries are not rebuilt here. They stay unsanitized so the
-# default build keeps the copies it already links. Run the default build
+# default build keeps the copies it already links. Run ./build.sh
 # once before this script if ./deps/prefix is missing.
 set -eu
 cd "$(dirname "$0")"
@@ -53,7 +53,7 @@ pc() {
 if [ "$(pc "$deps/lib/pkgconfig" --variable=prefix libavif 2>/dev/null || true)" != "$deps" ] \
    || [ "$(pc "$deps/lib/pkgconfig" --variable=prefix librsvg-2.0 2>/dev/null || true)" != "$deps" ]; then
   echo "private libavif and oss-fbs librsvg are not in $deps" >&2
-  echo "run the default build script once first" >&2
+  echo "run ./build.sh once first" >&2
   exit 1
 fi
 if ! pc "$deps/lib/pkgconfig" --exists 'librsvg-2.0 >= 2.63'; then
@@ -69,7 +69,7 @@ if strings "$deps/lib/librsvg-2.so.2" | grep -E 'rustc|rust_eh_personality' >/de
   exit 1
 fi
 
-# Same search order as the default build script. deps first, then the staged
+# Same search order as ./build.sh. deps first, then the staged
 # gdk-pixbuf .pc that librsvg's Requires line names. Meson only reads
 # PKG_CONFIG_PATH into pkg_config_path on the first setup.
 stage_pc="$stage/lib/x86_64-linux-gnu/pkgconfig:$stage/lib/pkgconfig"
