@@ -127,7 +127,31 @@ gdk_pixbuf__svg_image_stop_load (gpointer data, GError **error)
                 return FALSE;
         }
 
+        {
+                gdouble intrinsic_w = 0;
+                gdouble intrinsic_h = 0;
+
+                if (rsvg_handle_get_intrinsic_size_in_pixels (context->handle,
+                                                             &intrinsic_w,
+                                                             &intrinsic_h) &&
+                    (intrinsic_w > G_MAXINT || intrinsic_h > G_MAXINT ||
+                     !gdk_pixbuf_check_decode_size ((int) intrinsic_w,
+                                                    (int) intrinsic_h,
+                                                    4,
+                                                    error))) {
+                        svg_context_free (context);
+                        return FALSE;
+                }
+        }
+
         pixbuf = rsvg_handle_get_pixbuf_and_error (context->handle, error);
+        if (pixbuf != NULL &&
+            !gdk_pixbuf_check_decode_size (gdk_pixbuf_get_width (pixbuf),
+                                           gdk_pixbuf_get_height (pixbuf),
+                                           gdk_pixbuf_get_n_channels (pixbuf),
+                                           error)) {
+                g_clear_object (&pixbuf);
+        }
         if (pixbuf != NULL) {
                 if (context->prepared_func)
                         context->prepared_func (pixbuf, NULL, context->user_data);

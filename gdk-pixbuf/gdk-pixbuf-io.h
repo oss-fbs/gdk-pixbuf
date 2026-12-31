@@ -474,6 +474,41 @@ struct _GdkPixbufFormat {
   gchar *license;
 };
 
+/* One decoded image, not a sandbox. JPEG already caps libjpeg's own
+ * allocator at 1 GiB. 65535 is the largest side a JPEG frame can name
+ * and is above the images this tree's tests scale. */
+#define GDK_PIXBUF_MAX_DIMENSION 65535
+#define GDK_PIXBUF_MAX_DECODED_BYTES ((gsize) 1024 * 1024 * 1024)
+
+/* Reject a decoded buffer before it is allocated.
+ * n_channels is the number of bytes per pixel in that buffer (3 or 4
+ * for an 8-bit GdkPixbuf). width or height outside 1..MAX_DIMENSION,
+ * or a channel count outside 1..8, is CORRUPT_IMAGE. A product that
+ * overflows or exceeds MAX_DECODED_BYTES is INSUFFICIENT_MEMORY.
+ * Returns TRUE when the size is allowed. */
+static inline gboolean
+gdk_pixbuf_check_decode_size (int width, int height, int n_channels, GError **error)
+{
+  gsize row;
+
+  if (width <= 0 || height <= 0 || n_channels <= 0 || n_channels > 8 ||
+      width > GDK_PIXBUF_MAX_DIMENSION || height > GDK_PIXBUF_MAX_DIMENSION) {
+    g_set_error_literal (error, GDK_PIXBUF_ERROR, GDK_PIXBUF_ERROR_CORRUPT_IMAGE,
+                         "Image dimensions are invalid or too large");
+    return FALSE;
+  }
+
+  /* width and n_channels are bounded, so this product fits in gsize. */
+  row = (gsize) width * (gsize) n_channels;
+  if ((gsize) height > GDK_PIXBUF_MAX_DECODED_BYTES / row) {
+    g_set_error_literal (error, GDK_PIXBUF_ERROR, GDK_PIXBUF_ERROR_INSUFFICIENT_MEMORY,
+                         "Image is too large to decode");
+    return FALSE;
+  }
+
+  return TRUE;
+}
+
 #endif /* GDK_PIXBUF_ENABLE_BACKEND */
 
 G_END_DECLS

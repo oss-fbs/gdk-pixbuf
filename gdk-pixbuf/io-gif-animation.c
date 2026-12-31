@@ -24,6 +24,7 @@
 #include <string.h>
 #include <errno.h>
 #include "gdk-pixbuf-transform.h"
+#include "gdk-pixbuf-io.h"
 #include "io-gif-animation.h"
 #include "lzw.h"
 
@@ -333,6 +334,12 @@ composite_frame (GdkPixbufGifAnim *anim, GdkPixbufFrame *frame)
         /* Store overwritten data if required */
         g_clear_object (&anim->last_frame_revert_data);
         if (frame->action == GDK_PIXBUF_FRAME_REVERT) {
+                GError *size_error = NULL;
+
+                if (!gdk_pixbuf_check_decode_size (frame->width, frame->height, 4, &size_error)) {
+                        g_clear_error (&size_error);
+                        return;
+                }
                 anim->last_frame_revert_data = gdk_pixbuf_new (GDK_COLORSPACE_RGB, TRUE, 8, frame->width, frame->height);
                 if (anim->last_frame_revert_data != NULL)
                         gdk_pixbuf_copy_area (anim->last_frame_data,
@@ -421,8 +428,15 @@ gdk_pixbuf_gif_anim_iter_get_pixbuf (GdkPixbufAnimationIter *anim_iter)
         /* If no rendered frame, render the first frame */
         if (anim->last_frame == NULL) {
                 gsize len = 0;
-                if (anim->last_frame_data == NULL)
+                if (anim->last_frame_data == NULL) {
+                        GError *size_error = NULL;
+
+                        if (!gdk_pixbuf_check_decode_size (anim->width, anim->height, 4, &size_error)) {
+                                g_clear_error (&size_error);
+                                return NULL;
+                        }
                         anim->last_frame_data = gdk_pixbuf_new (GDK_COLORSPACE_RGB, TRUE, 8, anim->width, anim->height);
+                }
                 if (anim->last_frame_data == NULL)
                         return NULL;
                 if (g_size_checked_mul (&len, gdk_pixbuf_get_rowstride (anim->last_frame_data), anim->height))

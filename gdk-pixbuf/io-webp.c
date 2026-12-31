@@ -30,12 +30,10 @@
 #include "gdk-pixbuf/gdk-pixbuf.h"
 #include "gdk-pixbuf/gdk-pixbuf-io.h"
 
-/* Local caps. A shared budget for every loader is still a later step.
- * These bounds are not a sandbox. A caller can still sandbox the process.
+/* Compressed-input and frame-count limits. The decoded canvas goes
+ * through gdk_pixbuf_check_decode_size. libwebp still rejects a side
+ * above its own 16383-pixel limit. These bounds are not a sandbox.
  */
-/* libwebp rejects dimensions above its WEBP_MAX_DIMENSION (16383). */
-#define WEBP_LOADER_MAX_DIMENSION 16383
-#define WEBP_MAX_BYTES ((gsize) 1024 * 1024 * 1024)
 #define WEBP_MAX_INPUT ((gsize) 256 * 1024 * 1024)
 #define WEBP_MAX_FRAMES 4096
 
@@ -76,30 +74,6 @@ struct _GdkPixbufWebpAnimIterClass {
         GdkPixbufAnimationIterClass parent_class;
 };
 
-static gboolean
-dimensions_ok (int width, int height, int channels, GError **error)
-{
-        gsize row;
-
-        if (width <= 0 || height <= 0 ||
-            width > WEBP_LOADER_MAX_DIMENSION || height > WEBP_LOADER_MAX_DIMENSION) {
-                g_set_error_literal (error, GDK_PIXBUF_ERROR,
-                                     GDK_PIXBUF_ERROR_CORRUPT_IMAGE,
-                                     "WebP image dimensions are invalid");
-                return FALSE;
-        }
-
-        row = (gsize) width * (gsize) channels;
-        if (height > 0 && row > WEBP_MAX_BYTES / (gsize) height) {
-                g_set_error_literal (error, GDK_PIXBUF_ERROR,
-                                     GDK_PIXBUF_ERROR_INSUFFICIENT_MEMORY,
-                                     "WebP image is too large");
-                return FALSE;
-        }
-
-        return TRUE;
-}
-
 static GdkPixbuf *
 pixbuf_from_rgba (const uint8_t *rgba, int width, int height, GError **error)
 {
@@ -108,7 +82,7 @@ pixbuf_from_rgba (const uint8_t *rgba, int width, int height, GError **error)
         int y;
         guchar *dest;
 
-        if (!dimensions_ok (width, height, 4, error))
+        if (!gdk_pixbuf_check_decode_size (width, height, 4, error))
                 return NULL;
 
         pixbuf = gdk_pixbuf_new (GDK_COLORSPACE_RGB, TRUE, 8, width, height);
@@ -384,14 +358,14 @@ webp_decode (const guint8 *data,
                 goto out;
         }
 
-        if (!dimensions_ok ((int) info.canvas_width, (int) info.canvas_height, 4, error))
+        if (!gdk_pixbuf_check_decode_size ((int) info.canvas_width, (int) info.canvas_height, 4, error))
                 goto out;
         if (info.frame_count == 0 || info.frame_count > WEBP_MAX_FRAMES) {
                 g_set_error_literal (error, GDK_PIXBUF_ERROR, GDK_PIXBUF_ERROR_CORRUPT_IMAGE,
                                      "WebP frame count is invalid");
                 goto out;
         }
-        if ((gsize) info.frame_count > WEBP_MAX_BYTES /
+        if ((gsize) info.frame_count > GDK_PIXBUF_MAX_DECODED_BYTES /
             ((gsize) info.canvas_width * (gsize) info.canvas_height * 4)) {
                 g_set_error_literal (error, GDK_PIXBUF_ERROR, GDK_PIXBUF_ERROR_INSUFFICIENT_MEMORY,
                                      "WebP animation is too large");
@@ -655,7 +629,7 @@ encode_lossless (GdkPixbuf *pixbuf, uint8_t **output, size_t *output_size, GErro
         width = gdk_pixbuf_get_width (pixbuf);
         height = gdk_pixbuf_get_height (pixbuf);
         channels = gdk_pixbuf_get_n_channels (pixbuf);
-        if (!dimensions_ok (width, height, channels, error))
+        if (!gdk_pixbuf_check_decode_size (width, height, channels, error))
                 return FALSE;
 
         stride = gdk_pixbuf_get_rowstride (pixbuf);

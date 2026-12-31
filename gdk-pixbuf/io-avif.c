@@ -32,32 +32,9 @@
 #include "gdk-pixbuf/gdk-pixbuf.h"
 #include "gdk-pixbuf/gdk-pixbuf-io.h"
 
-#define AVIF_LOADER_MAX_DIMENSION 32767
-#define AVIF_LOADER_MAX_BYTES ((gsize) 1024 * 1024 * 1024)
+/* Compressed-input limit. The decoded image goes through
+ * gdk_pixbuf_check_decode_size. This is not a sandbox. */
 #define AVIF_LOADER_MAX_INPUT ((gsize) 256 * 1024 * 1024)
-
-static gboolean
-dimensions_ok (int width, int height, int channels, GError **error)
-{
-        gsize row;
-
-        if (width <= 0 || height <= 0 ||
-            width > AVIF_LOADER_MAX_DIMENSION || height > AVIF_LOADER_MAX_DIMENSION) {
-                g_set_error_literal (error, GDK_PIXBUF_ERROR,
-                                     GDK_PIXBUF_ERROR_CORRUPT_IMAGE,
-                                     "AVIF image dimensions are invalid");
-                return FALSE;
-        }
-
-        row = (gsize) width * (gsize) channels;
-        if (row > AVIF_LOADER_MAX_BYTES / (gsize) height) {
-                g_set_error_literal (error, GDK_PIXBUF_ERROR,
-                                     GDK_PIXBUF_ERROR_INSUFFICIENT_MEMORY,
-                                     "AVIF image is too large");
-                return FALSE;
-        }
-        return TRUE;
-}
 
 static gboolean
 read_capped (FILE *f, GByteArray *buf, GError **error)
@@ -120,7 +97,7 @@ avif_decode_memory (const guint8 *data, gsize len, GError **error)
                 goto out;
         }
 
-        if (!dimensions_ok ((int) image->width, (int) image->height, 4, error))
+        if (!gdk_pixbuf_check_decode_size ((int) image->width, (int) image->height, 4, error))
                 goto out;
 
         pixbuf = gdk_pixbuf_new (GDK_COLORSPACE_RGB, TRUE, 8,
@@ -303,7 +280,7 @@ encode_avif (GdkPixbuf *pixbuf, int quality, avifRWData *output, GError **error)
         width = gdk_pixbuf_get_width (pixbuf);
         height = gdk_pixbuf_get_height (pixbuf);
         has_alpha = gdk_pixbuf_get_has_alpha (pixbuf);
-        if (!dimensions_ok (width, height, has_alpha ? 4 : 3, error))
+        if (!gdk_pixbuf_check_decode_size (width, height, has_alpha ? 4 : 3, error))
                 return FALSE;
 
         image = avifImageCreate ((uint32_t) width, (uint32_t) height, 8, AVIF_PIXEL_FORMAT_YUV444);

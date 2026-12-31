@@ -364,6 +364,10 @@ static gboolean fill_in_context(TGAContext *ctx, GError **err)
 			return FALSE;
 	}
 
+	if (w > G_MAXINT || h > G_MAXINT ||
+	    !gdk_pixbuf_check_decode_size ((int) w, (int) h, alpha ? 4 : 3, err))
+		return FALSE;
+
 	ctx->pbuf = gdk_pixbuf_new (GDK_COLORSPACE_RGB, alpha, 8, w, h);
 
 	if (!ctx->pbuf) {

@@ -644,6 +644,13 @@ gdk_pixbuf__real_jpeg_image_load (FILE *f, struct jpeg_decompress_struct *cinfo,
                 goto out;
         }
 
+	if (cinfo->output_width > G_MAXINT || cinfo->output_height > G_MAXINT ||
+	    !gdk_pixbuf_check_decode_size ((int) cinfo->output_width,
+					   (int) cinfo->output_height,
+					   cinfo->out_color_components == 4 ? 4 : 3,
+					   error))
+		goto out;
+
 	pixbuf = gdk_pixbuf_new (GDK_COLORSPACE_RGB, 
 				 cinfo->out_color_components == 4 ? TRUE : FALSE, 
 				 8,
@@ -1166,6 +1173,15 @@ gdk_pixbuf__jpeg_image_load_increment (gpointer data,
 					     GDK_PIXBUF_ERROR_CORRUPT_IMAGE,
 					     _("Unsupported number of color components (%d)"),
 					     cinfo->output_components);
+				retval = FALSE;
+				goto out;
+			}
+
+			if (cinfo->output_width > G_MAXINT || cinfo->output_height > G_MAXINT ||
+			    !gdk_pixbuf_check_decode_size ((int) cinfo->output_width,
+							   (int) cinfo->output_height,
+							   has_alpha ? 4 : 3,
+							   error)) {
 				retval = FALSE;
 				goto out;
 			}

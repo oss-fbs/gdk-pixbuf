@@ -321,6 +321,12 @@ gdk_pixbuf__xbm_image_load_real (FILE     *f,
 		return NULL;
 	}
 
+	if (w > G_MAXINT || h > G_MAXINT ||
+	    !gdk_pixbuf_check_decode_size ((int) w, (int) h, 3, error)) {
+		g_free (data);
+		return NULL;
+	}
+
 	pixbuf = gdk_pixbuf_new (GDK_COLORSPACE_RGB, FALSE, 8, w, h);
 
         if (pixbuf == NULL) {

@@ -154,6 +154,10 @@ tiff_image_parse (TIFF *tiff, TiffContext *context, GError **error)
 
         bytes = height * rowstride;
 
+        if (!gdk_pixbuf_check_decode_size (width, height, 4, error)) {
+                return NULL;
+        }
+
 	if (context) {
                 gint w = width;
                 gint h = height;

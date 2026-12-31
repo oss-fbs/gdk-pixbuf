@@ -328,7 +328,12 @@ gdk_pixbuf__png_image_load (FILE *f, GError **error)
                 png_destroy_read_struct (&png_ptr, &info_ptr, NULL);
                 return NULL;
         }
-        
+
+        if (!gdk_pixbuf_check_decode_size (w, h, (ctype & PNG_COLOR_MASK_ALPHA) ? 4 : 3, error)) {
+                png_destroy_read_struct (&png_ptr, &info_ptr, NULL);
+                return NULL;
+        }
+
         pixbuf = gdk_pixbuf_new (GDK_COLORSPACE_RGB, ctype & PNG_COLOR_MASK_ALPHA, 8, w, h);
 
 	if (!pixbuf) {
@@ -730,6 +735,11 @@ png_info_callback   (png_structp png_read_ptr,
                                              _("Transformed PNG has zero width or height."));
                         return;
                 }
+        }
+
+        if (!gdk_pixbuf_check_decode_size (width, height, have_alpha ? 4 : 3, lc->error)) {
+                lc->fatal_error_occurred = TRUE;
+                return;
         }
 
         lc->pixbuf = gdk_pixbuf_new (GDK_COLORSPACE_RGB, have_alpha, 8, width, height);
