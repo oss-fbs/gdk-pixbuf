@@ -1,6 +1,6 @@
 # Plan: pure-C gdk-pixbuf, without glycin
 
-Status of branch `pure-c` after the loader round and the sanitizer run. `./build-pure-c.sh` then `meson test -C build` is 28/28. `./build-pure-c-asan.sh` then `meson test -C build-asan --print-errorlogs` is also 28/28. The library and the loader modules do not NEEDED glycin, a Rust runtime, rav1e, SVT-AV1, or libgav1. The sanitizer build adds `libasan` and `libubsan` on purpose. `build/` does not.
+Status of branch `pure-c` after the decode-size budget and the glycin-source removal. `./build-pure-c.sh` then `meson test -C build --print-errorlogs` is 28/28. `./build-pure-c-asan.sh` then `meson test -C build-asan --print-errorlogs` is 28/28. The library and the loader modules do not NEEDED glycin, a Rust runtime, rav1e, SVT-AV1, or libgav1. The sanitizer build adds `libasan` and `libubsan` on purpose. `build/` does not. `abidiff` is not installed. `nm -D` and `readelf --dyn-syms` of `libgdk_pixbuf-2.0.so.0` match the library from before the budget helper.
 
 ## Decisions
 
