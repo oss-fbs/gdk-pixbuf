@@ -95,11 +95,13 @@ already, you should directly open a merge request instead of filing a new issue.
 If you wish to contribute to GdkPixbuf you will need to install the
 appropriate development tools for your operating system, including:
 
- - Python 3.x
- - Meson
- - Ninja
- - Gettext
+ - make
+ - pkg-config
  - a C99 compatible compiler
+ - GLib, libpng, libjpeg, libtiff, and libwebp development files
+
+AVIF and SVG also need `libavif` and a C `librsvg-2.0` visible to
+`pkg-config` from `deps/prefix`. No Rust is required.
 
 ### Getting started
 
@@ -113,9 +115,8 @@ $ cd gdk-pixbuf
 Then you should build GdkPixbuf locally:
 
 ```sh
-$ meson _build .
-$ cd _build
-$ ninja
+$ make
+$ make test
 ```
 
 Once you built GdkPixbuf, you should create a new branch in order
@@ -132,21 +133,12 @@ verify that the fix works and to avoid future regressions; if you are
 introducing a new feature, you should write a comprehensive test suite:
 
 ```sh
-$ cd _build
-$ meson test
+$ make test
 ```
 
 When introducing a new feature or new API, you should document it using the
-[gtk-doc](https://developer.gnome.org/gtk-doc-manual/stable/) format. You
-can build the GdkPixbuf API reference locally by enabling the `docs`
-configuration option and building the `gdk-pixbuf-doc` target:
-
-```sh
-$ cd _build
-$ meson configure -Ddocs=true
-$ ninja
-$ ninja gdk-pixbuf-doc
-```
+[gtk-doc](https://developer.gnome.org/gtk-doc-manual/stable/) format in the
+headers. The Makefile does not build a separate API reference.
 
 ### Commit messages
 

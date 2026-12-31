@@ -1,5 +1,7 @@
 **Developer only.** This file is for developers working in this checkout. Do not mention it in user-facing documentation. Do not include it in distribution tarballs. Do not upload it to a public repository.
 
+The current build is the Makefile: `make`, `make test`, `make asan`, `make asan-test`, and `make fuzz`. `make install` stages into `./prefix` and refuses `/`, `/usr`, and `/usr/local`. The Meson files and `build.sh`, `build-asan.sh`, and `build-fuzz.sh` are gone. Notes below that name those scripts describe the earlier build.
+
 # Plan: pure-C gdk-pixbuf, without glycin
 
 The original roadmap on branch `pure-c` is done. Loaders are C only. Glycin is not a build or runtime dependency, and the library does not NEEDED a Rust runtime, rav1e, SVT-AV1, or libgav1. The soname stays `libgdk_pixbuf-2.0.so.0`. In place: the shared decode-size budget (`gdk_pixbuf_check_decode_size()`, sides 1..65535, 1 GiB), the optional ASan/UBSan build, the pixel comparison, AVIF animation, finite WebP loop counts, and one libFuzzer target per built loader. HEIC / HEIF, JPEG XL, QOI, OpenEXR, DDS, camera RAW, JPEG 2000, Radiance, and GIF save stay out of scope.

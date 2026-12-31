@@ -40,13 +40,13 @@ This is a developer rule. Do not copy it into `README` or `NEWS`.
 - Public contact: **oss@familybusinesssoftware.com** only.
 - No private paths in public docs or packaging.
 - `AGENTS.md` and `PLAN.md` stay developer-only: not in README/NEWS/INSTALL, not in distribution tarballs, not uploaded to GitHub.
-- `.gitattributes` marks both `export-ignore`. `build-aux/dist.py` deletes them from the dist tree. `meson dist` archives that tree, and the GitLab dist job publishes that archive.
+- `.gitattributes` marks both `export-ignore`. `git archive` omits them.
 
 ## Build rules
 
 - All installation must go to a private prefix or DESTDIR. Do not install into `/usr` or the live system.
 - Keep the public name, soname, and pkg-config module of gdk-pixbuf for ABI compatibility.
-- Document the exact meson options that produce the C-loader configuration so later sessions can reproduce it.
+- Build with `make`. `make test` runs the C tests. `make asan` and `make asan-test` are the sanitizer build in `build-asan/`. `make fuzz` needs clang and writes `build-fuzz/`. `make install` stages into `./prefix` and refuses `/`, `/usr`, and `/usr/local`.
 
 ## Documentation
 

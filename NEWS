@@ -17,9 +17,15 @@ Loaders were not changed to hide them.
   One frame stays a still image.
 - A decoded image is limited to sides 1..65535 and 1 GiB
   (`gdk_pixbuf_check_decode_size()`). Over-limit input soft-fails.
-- Optional ASan and UBSan builds are separate from the default build.
-- One libFuzzer target is provided for each built loader. The default
-  build does not require a fuzzer.
+- The build is a Makefile. `make` writes the library and loader modules
+  into `build/`. `make test` runs the C tests. `make install` stages into
+  `./prefix` and refuses `/`, `/usr`, and `/usr/local`. A C compiler,
+  make, and pkg-config are enough. No Rust is required.
+- Optional ASan and UBSan: `make asan` and `make asan-test`, in
+  `build-asan/`. That build leaves the default `build/` tree alone.
+- One libFuzzer target is provided for each built loader. `make fuzz`
+  needs clang and writes `build-fuzz/`. The default build does not
+  require a fuzzer.
 
 2.44.8
 ======

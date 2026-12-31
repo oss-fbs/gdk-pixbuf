@@ -37,7 +37,7 @@ for reference in references:
             shutil.copyfile(src_path, dst_path)
 
 # Developer-only notes. git archive also omits these when export-ignore
-# is set. Remove them here so the archive meson packs cannot contain them,
+# is set. Remove them here so a packed tree cannot contain them,
 # including a tree that was not produced by git archive.
 if distroot:
     for name in ('AGENTS.md', 'PLAN.md'):
