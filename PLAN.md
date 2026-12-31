@@ -252,7 +252,7 @@ Removed:
 - `INCLUDE_glycin` branches and the `module (glycin_*)` declarations in `gdk-pixbuf-io.c`
 - the `skip: glycin` flags on tests that still do real work. No test existed only to skip itself.
 
-The C loaders, the Android sources, and the Windows GDI+ sources stay. `./build.sh` and `./build-asan.sh` no longer pass `-Dglycin=disabled`. Upstream `.gitlab-ci.yml` still clones glycin into its Fedora image. This tree has no option that links it, and the no-glycin job flags no longer pass `-Dglycin`.
+The C loaders, the Android sources, and the Windows GDI+ sources stay. `./build.sh` and `./build-asan.sh` no longer pass `-Dglycin=disabled`. Upstream's CI still clones glycin into its Fedora image. This tree has no option that links it, and the no-glycin job flags no longer pass `-Dglycin`.
 
 The behavior notes above are the record of what those modules did. The pixel comparison is in `tests/parity-notes.md`. It did not need these sources back in the tree.
 
