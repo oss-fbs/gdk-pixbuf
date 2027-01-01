@@ -12,11 +12,22 @@ The people who contributed to the upstream code are listed in [AUTHORS](AUTHORS)
 
 GdkPixbuf can load image data encoded in different formats, such as:
 
- - PNG
- - JPEG
- - TIFF
- - TGA
- - GIF
+- PNG
+- JPEG
+- TIFF
+- GIF
+- BMP
+- ICO
+- TGA
+- XPM
+- XBM
+- PNM
+- ANI
+- ICNS
+- QTIF
+- WebP
+- AVIF
+- SVG
 
 Additionally, you can write a GdkPixbuf loader module and install it into
 a well-known location, in order to load a file format.
@@ -24,8 +35,7 @@ a well-known location, in order to load a file format.
 GdkPixbuf is used by the [GTK](https://www.gtk.org) toolkit for loading
 graphical assets.
 
-**NOTE**: Use GdkPixbuf to load graphical assets from sources you trust.
-Do not use it to load arbitrary images.
+
 
 ## Building GdkPixbuf
 
@@ -36,11 +46,11 @@ is required.
 
 Installed development files:
 
- - [GLib](https://gitlab.gnome.org/GNOME/glib/) (`glib-2.0`, `gobject-2.0`, `gmodule-2.0`, `gio-2.0`)
- - libpng
- - libjpeg
- - libtiff
- - libwebp
+- [GLib](https://gitlab.gnome.org/GNOME/glib/) (`glib-2.0`, `gobject-2.0`, `gmodule-2.0`, `gio-2.0`)
+- libpng
+- libjpeg
+- libtiff
+- libwebp
 
 AVIF and SVG use libraries already present under `deps/prefix`.
 `pkg-config` must see `libavif` and a C `librsvg-2.0` (2.63 or newer)

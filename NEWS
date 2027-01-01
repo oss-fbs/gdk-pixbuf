@@ -1,8 +1,8 @@
 2.44.8 C library fork
 =====================
 
-C library fork of gdk-pixbuf 2.44.8. Rust is not required.
-Provides the same practical functionality as the current gdk-pixbuf.
+C library fork of gdk-pixbuf 2.44.8.Provides the same practical 
+functionality as the current gdk-pixbuf, but not need for Rust.
 
 - ico: Fix CVE-2026-16768. 4-bit and 8-bit icons no longer read past the
   palette when a pixel index does not name a stored color. An out-of-range
@@ -22,7 +22,7 @@ Provides the same practical functionality as the current gdk-pixbuf.
 - The build is a Makefile. `make` writes the library and loader modules
   into `build/`. `make test` runs the C tests. `make install` stages into
   `./prefix` and refuses `/`, `/usr`, and `/usr/local`. A C compiler,
-  make, and pkg-config are enough. No Rust is required.
+  make, and pkg-config are enough.
 - Optional ASan and UBSan: `make asan` and `make asan-test`, in
   `build-asan/`. That build leaves the default `build/` tree alone.
 - One libFuzzer target is provided for each built loader. `make fuzz`
