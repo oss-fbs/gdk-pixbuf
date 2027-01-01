@@ -5,37 +5,17 @@ GdkPixbuf is a library that loads image data in various formats and stores
 it as linear buffers in memory. The buffers can then be scaled, composited,
 modified, saved, or rendered.
 
-This tree is a C library. It provides the same practical functionality as
-the current gdk-pixbuf. No Rust is required.
+This is an independent continuation of the C implementation. It is not part of the GNOME project and is not affiliated with it.  It provides the same functionality as
+the current gdk-pixbuf.
 
 The people who contributed to the upstream code are listed in [AUTHORS](AUTHORS).
 
-GdkPixbuf can load image data encoded in different formats, such as:
-
-- PNG
-- JPEG
-- TIFF
-- GIF
-- BMP
-- ICO
-- TGA
-- XPM
-- XBM
-- PNM
-- ANI
-- ICNS
-- QTIF
-- WebP
-- AVIF
-- SVG
+GdkPixbuf can load image data encoded in different formats, such as: ANI, AVIF, BMP, GIF, ICNS, ICO, JPEG, PNG, PNM, QTIF, SVG, TGA, TIFF, WebP, XBM, XPM.
 
 Additionally, you can write a GdkPixbuf loader module and install it into
 a well-known location, in order to load a file format.
 
-GdkPixbuf is used by the [GTK](https://www.gtk.org) toolkit for loading
-graphical assets.
-
-
+GdkPixbuf is used by the [GTK](https://www.gtk.org) toolkit for loading graphical assets.
 
 ## Building GdkPixbuf
 
