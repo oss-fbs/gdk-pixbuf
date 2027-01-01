@@ -59,6 +59,12 @@ first. It does not rebuild those libraries. `WITH_AVIF=0` skips the AVIF
 loader and does not require libavif. `WITH_SVG=0` skips the SVG loader
 and does not require librsvg.
 
+GObject introspection is optional. `WITH_INTROSPECTION` is on when
+`g-ir-scanner` is installed, and off when it is not. Set
+`WITH_INTROSPECTION=0` to skip it. The generated files are
+`GdkPixbuf-2.0.gir`, `GdkPixbuf-2.0.typelib`, `GdkPixdata-2.0.gir`, and
+`GdkPixdata-2.0.typelib`.
+
 ### Building and installing
 
 ```sh

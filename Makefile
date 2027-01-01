@@ -25,6 +25,10 @@
 # WITH_SVG and WITH_AVIF default to on. Set either to 0, no, or off to skip
 # that loader. librsvg and libavif are required only when the loader is on.
 #
+# WITH_INTROSPECTION defaults to on when g-ir-scanner is installed, and off
+# otherwise. Set it to 0, no, or off to skip. The C build does not run it
+# unless the scanner is found. No Rust is required.
+#
 # Documentation is the static HTML and man pages in docs/. No generator.
 
 PREFIX ?= /usr/local
@@ -42,6 +46,19 @@ ifeq ($(filter 0 no off false NO OFF,$(WITH_AVIF)),)
 WITH_AVIF_ENABLED := 1
 endif
 
+G_IR_SCANNER := $(shell command -v g-ir-scanner 2>/dev/null)
+G_IR_COMPILER := $(shell command -v g-ir-compiler 2>/dev/null)
+ifeq ($(origin WITH_INTROSPECTION),undefined)
+WITH_INTROSPECTION := $(if $(G_IR_SCANNER),1,0)
+endif
+ifeq ($(filter 0 no off false NO OFF,$(WITH_INTROSPECTION)),)
+ifeq ($(SANITIZE)$(FUZZ),)
+ifneq ($(and $(G_IR_SCANNER),$(G_IR_COMPILER)),)
+WITH_INTROSPECTION_ENABLED := 1
+endif
+endif
+endif
+
 VERSION := 2.44.8
 SOVERSION := 0
 LIBVERSION := 0.4400.8
@@ -56,6 +73,8 @@ BINDIR := $(PREFIX)/bin
 INCLUDEDIR := $(PREFIX)/include/gdk-pixbuf-2.0/gdk-pixbuf
 LOCALEDIR := $(PREFIX)/share/locale
 LOADERDIR := $(LIBDIR)/gdk-pixbuf-2.0/$(BINARY_VERSION)/loaders
+GIRDIR := $(PREFIX)/share/gir-1.0
+TYPELIBDIR := $(LIBDIR)/girepository-1.0
 
 GLIB_CFLAGS := $(shell $(PC) --cflags glib-2.0 gobject-2.0 gmodule-no-export-2.0 gio-2.0)
 GLIB_LIBS := $(shell $(PC) --libs glib-2.0 gobject-2.0 gmodule-no-export-2.0 gio-2.0)
@@ -196,6 +215,9 @@ endif
 .PHONY: all check-deps test install asan asan-test fuzz fuzz-bins clean
 
 all: check-deps $(LIB_SONAME) $(MODULES) $(TOOLS) $(BUILD)/loaders.cache
+ifeq ($(WITH_INTROSPECTION_ENABLED),1)
+all: $(BUILD)/GdkPixbuf-2.0.typelib $(BUILD)/GdkPixdata-2.0.typelib
+endif
 
 check-deps:
 	@$(PC) --exists glib-2.0 gobject-2.0 gmodule-no-export-2.0 gio-2.0 libpng libjpeg libtiff-4 libwebp libwebpdemux libwebpmux
@@ -304,6 +326,77 @@ $(BUILD)/gdk-pixbuf-pixdata: gdk-pixbuf/gdk-pixbuf-pixdata.c $(LIB_SONAME)
 $(BUILD)/loaders.cache: $(MODULES) $(BUILD)/gdk-pixbuf-query-loaders
 	$(RUNTIME) $(BUILD)/gdk-pixbuf-query-loaders $(MODULES) > $@
 
+PIXBUF_GIR_SOURCES := \
+	gdk-pixbuf/gdk-pixbuf.c \
+	gdk-pixbuf/gdk-pixbuf-animation.c \
+	gdk-pixbuf/gdk-pixbuf-data.c \
+	gdk-pixbuf/gdk-pixbuf-io.c \
+	gdk-pixbuf/gdk-pixbuf-loader.c \
+	gdk-pixbuf/gdk-pixbuf-scale.c \
+	gdk-pixbuf/gdk-pixbuf-simple-anim.c \
+	gdk-pixbuf/gdk-pixbuf-scaled-anim.c \
+	gdk-pixbuf/gdk-pixbuf-util.c \
+	gdk-pixbuf/gdk-pixdata.c \
+	gdk-pixbuf/gdk-pixbuf-enum-types.c \
+	gdk-pixbuf/gdk-pixbuf.h \
+	gdk-pixbuf/gdk-pixbuf-animation.h \
+	gdk-pixbuf/gdk-pixbuf-core.h \
+	gdk-pixbuf/gdk-pixbuf-io.h \
+	gdk-pixbuf/gdk-pixbuf-loader.h \
+	gdk-pixbuf/gdk-pixbuf-macros.h \
+	gdk-pixbuf/gdk-pixbuf-simple-anim.h \
+	gdk-pixbuf/gdk-pixbuf-transform.h \
+	gdk-pixbuf/gdk-pixbuf-enum-types.h \
+	$(BUILD)/gdk-pixbuf/gdk-pixbuf-features.h
+
+PIXDATA_GIR_SOURCES := \
+	gdk-pixbuf/gdk-pixdata.c \
+	gdk-pixbuf/gdk-pixdata.h
+
+GIR_SCANNER_FLAGS := \
+	--quiet \
+	--no-libtool \
+	--warn-all \
+	-DGDK_PIXBUF_COMPILATION \
+	-DGDK_PIXBUF_ENABLE_BACKEND \
+	--cflags-begin \
+	-I$(abspath $(BUILD)) \
+	-I$(abspath $(BUILD))/gdk-pixbuf \
+	-I$(CURDIR) \
+	-Igdk-pixbuf \
+	-Igdk-pixbuf/pixops \
+	$(GLIB_CFLAGS) \
+	--cflags-end \
+	--identifier-prefix=Gdk \
+	--symbol-prefix=gdk \
+	--library=gdk_pixbuf-2.0 \
+	--library-path=$(abspath $(BUILD)) \
+	--pkg-export=gdk-pixbuf-2.0
+
+$(BUILD)/GdkPixbuf-2.0.gir: $(LIB_SONAME) $(PIXBUF_GIR_SOURCES)
+	$(RUNTIME) $(G_IR_SCANNER) $(GIR_SCANNER_FLAGS) \
+	  --namespace=GdkPixbuf --nsversion=2.0 \
+	  --include=GModule-2.0 --include=Gio-2.0 \
+	  --c-include=gdk-pixbuf/gdk-pixbuf.h \
+	  --output=$@ \
+	  $(PIXBUF_GIR_SOURCES)
+
+$(BUILD)/GdkPixdata-2.0.gir: $(BUILD)/GdkPixbuf-2.0.gir $(LIB_SONAME) $(PIXDATA_GIR_SOURCES)
+	$(RUNTIME) $(G_IR_SCANNER) $(GIR_SCANNER_FLAGS) \
+	  --namespace=GdkPixdata --nsversion=2.0 \
+	  --include=GdkPixbuf-2.0 \
+	  --add-include-path=$(abspath $(BUILD)) \
+	  --include-uninstalled=$(abspath $(BUILD))/GdkPixbuf-2.0.gir \
+	  --c-include=gdk-pixbuf/gdk-pixdata.h \
+	  --output=$@ \
+	  $(PIXDATA_GIR_SOURCES)
+
+$(BUILD)/GdkPixbuf-2.0.typelib: $(BUILD)/GdkPixbuf-2.0.gir
+	$(G_IR_COMPILER) --includedir=$(abspath $(BUILD)) --output=$@ $<
+
+$(BUILD)/GdkPixdata-2.0.typelib: $(BUILD)/GdkPixdata-2.0.gir $(BUILD)/GdkPixbuf-2.0.typelib
+	$(G_IR_COMPILER) --includedir=$(abspath $(BUILD)) --output=$@ $<
+
 $(BUILD)/obj/test-common.o: tests/test-common.c $(GEN_HDRS) | $(BUILD)/obj
 	$(CC) $(TEST_CFLAGS) -c -o $@ $<
 
@@ -349,6 +442,8 @@ STAGE_LIBDIR := $(STAGE)$(LIBDIR)
 STAGE_BINDIR := $(STAGE)$(BINDIR)
 STAGE_INCLUDEDIR := $(STAGE)$(INCLUDEDIR)
 STAGE_LOADERDIR := $(STAGE)$(LOADERDIR)
+STAGE_GIRDIR := $(STAGE)$(GIRDIR)
+STAGE_TYPELIBDIR := $(STAGE)$(TYPELIBDIR)
 
 HEADERS := \
 	gdk-pixbuf/gdk-pixbuf.h \
@@ -406,9 +501,15 @@ install: all
 	  echo 'Cflags: -I$${includedir}/gdk-pixbuf-2.0'; \
 	} > $(STAGE_LIBDIR)/pkgconfig/gdk-pixbuf-2.0.pc
 	chmod 644 $(STAGE_LIBDIR)/pkgconfig/gdk-pixbuf-2.0.pc
+	@if [ -f $(BUILD)/GdkPixbuf-2.0.gir ] && [ -f $(BUILD)/GdkPixdata-2.0.gir ] \
+	    && [ -f $(BUILD)/GdkPixbuf-2.0.typelib ] && [ -f $(BUILD)/GdkPixdata-2.0.typelib ]; then \
+	  mkdir -p $(STAGE_GIRDIR) $(STAGE_TYPELIBDIR); \
+	  install -m 644 $(BUILD)/GdkPixbuf-2.0.gir $(BUILD)/GdkPixdata-2.0.gir $(STAGE_GIRDIR)/; \
+	  install -m 644 $(BUILD)/GdkPixbuf-2.0.typelib $(BUILD)/GdkPixdata-2.0.typelib $(STAGE_TYPELIBDIR)/; \
+	fi
 
 asan:
-	$(MAKE) BUILD=build-asan SANITIZE=1 all
+	$(MAKE) BUILD=build-asan SANITIZE=1 WITH_INTROSPECTION=0 all
 
 asan-test:
 	$(MAKE) BUILD=build-asan SANITIZE=1 test
@@ -454,7 +555,7 @@ fuzz-bins: $(FUZZ_BINS)
 
 fuzz:
 	@command -v clang >/dev/null 2>&1 || { echo "make fuzz needs clang and libFuzzer"; exit 1; }
-	$(MAKE) BUILD=build-fuzz CC=clang SANITIZE=1 FUZZ=1 all fuzz-bins
+	$(MAKE) BUILD=build-fuzz CC=clang SANITIZE=1 FUZZ=1 WITH_INTROSPECTION=0 all fuzz-bins
 
 clean:
 	rm -rf build build-asan build-fuzz

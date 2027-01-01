@@ -77,7 +77,11 @@ into <code>build/</code>. <code>make test</code> runs the C tests.
 <code>PREFIX</code> defaults to <code>/usr/local</code> and is compiled
 into the library. <code>make install</code> copies files under
 <code>$(DESTDIR)$(PREFIX)</code>. Without <code>DESTDIR</code>, install
-refuses <code>/</code>, <code>/usr</code>, and <code>/usr/local</code>.</p>
+refuses <code>/</code>, <code>/usr</code>, and <code>/usr/local</code>.
+<code>WITH_INTROSPECTION</code> is on when <code>g-ir-scanner</code>
+is installed. It writes <code>GdkPixbuf-2.0</code> and
+<code>GdkPixdata-2.0</code> introspection data. Set it to
+<code>0</code> to skip that step.</p>
 
 <p><code>make asan</code> and <code>make asan-test</code> build with
 ASan and UBSan in <code>build-asan/</code>. <code>make fuzz</code>
