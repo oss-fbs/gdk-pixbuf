@@ -1,8 +1,8 @@
 2.44.8 C library fork
 =====================
 
-C library fork of gdk-pixbuf 2.44.8.Provides the same practical 
-functionality as the current gdk-pixbuf, but not need for Rust.
+C library fork of gdk-pixbuf 2.44.8. Provides the same functionality as 
+the current gdk-pixbuf. Rust is not needed.
 
 - ico: Fix CVE-2026-16768. 4-bit and 8-bit icons no longer read past the
   palette when a pixel index does not name a stored color. An out-of-range
