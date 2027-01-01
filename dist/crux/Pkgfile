@@ -1,7 +1,7 @@
 # Description: Image loading library (C, gdk-pixbuf API)
 # URL:         https://github.com/oss-fbs/gdk-pixbuf
 # Maintainer:  Randy Butler <oss@familybusinesssoftware.com>
-# Depends on:  glib libpng libjpeg-turbo libtiff libwebp libavif
+# Depends on:  glib libpng libjpeg-turbo libtiff libwebp
 
 name=gdk-pixbuf
 version=2.44.8
@@ -12,5 +12,6 @@ build() {
 	cd $name-$version
 	make PREFIX=/usr WITH_SVG=0 WITH_AVIF=0
 	make PREFIX=/usr DESTDIR="$PKG" WITH_SVG=0 WITH_AVIF=0 install
+	rm -f "$PKG/usr/lib/gdk-pixbuf-2.0/2.10.0/loaders.cache"
 	install -D -m 644 README.md "$PKG/usr/share/docs/$name/README.md"
 }
