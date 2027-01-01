@@ -23,7 +23,9 @@ functionality as the current gdk-pixbuf, but not need for Rust.
   into `build/`. `make test` runs the C tests. `PREFIX` defaults to
   `/usr/local`. `make install` prepends `DESTDIR` and, without `DESTDIR`,
   refuses `/`, `/usr`, and `/usr/local`. `WITH_SVG=0` or `WITH_AVIF=0`
-  skips that loader. A C compiler, make, and pkg-config are enough.
+  skips that loader. `WITH_INTROSPECTION` builds `GdkPixbuf-2.0` and
+  `GdkPixdata-2.0` when `g-ir-scanner` is installed. A C compiler, make,
+  and pkg-config are enough.
 - Optional ASan and UBSan: `make asan` and `make asan-test`, in
   `build-asan/`. That build leaves the default `build/` tree alone.
 - One libFuzzer target is provided for each built loader. `make fuzz`
