@@ -1,5 +1,6 @@
-This tree is a C library fork of gdk-pixbuf 2.44.8. The people listed
-below contributed to the upstream code. No Rust is required.
+This is an (in)complete list of people who have worked 
+on gdk-pixbuf.  If you are missing here, please send 
+mail to the maintainers!
 
 The names are taken from the copyright notices, the author lines,
 the NEWS changelog, and the translation credits in po/.
