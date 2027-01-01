@@ -52,28 +52,31 @@ Installed development files:
 - libtiff
 - libwebp
 
-AVIF and SVG use libraries already present under `deps/prefix`.
-`pkg-config` must see `libavif` and a C `librsvg-2.0` (2.63 or newer)
-from that prefix. The Makefile searches `deps/prefix` first. It does not
-rebuild those libraries.
+AVIF and SVG are built by default. They use libraries already present
+under `deps/prefix`. `pkg-config` must see `libavif` and a C `librsvg-2.0`
+(2.63 or newer) from that prefix. The Makefile searches `deps/prefix`
+first. It does not rebuild those libraries. `WITH_AVIF=0` skips the AVIF
+loader and does not require libavif. `WITH_SVG=0` skips the SVG loader
+and does not require librsvg.
 
 ### Building and installing
 
 ```sh
 $ make
 $ make test
-$ make install
+$ make DESTDIR="$PWD/stage" install
 ```
 
 `make` writes `libgdk_pixbuf-2.0.so.0`, the loader modules, and the tools
 into `build/`. `make test` runs the C tests against that build.
 
-`make install` stages the library into `./prefix`. Set `PREFIX` to choose
-another staging directory. The install target refuses `/`, `/usr`, and
-`/usr/local`.
+`PREFIX` defaults to `/usr/local` and is compiled into the library.
+`make install` copies the files under `$(DESTDIR)$(PREFIX)`. The example
+above stages into `$PWD/stage/usr/local`. Without `DESTDIR`, install
+refuses `/`, `/usr`, and `/usr/local`. A package build sets both:
 
 ```sh
-$ make PREFIX="$PWD/prefix" install
+$ make PREFIX=/usr DESTDIR="$PWD/stage" install
 ```
 
 Other targets:

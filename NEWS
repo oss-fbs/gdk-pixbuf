@@ -20,9 +20,10 @@ functionality as the current gdk-pixbuf, but not need for Rust.
   `docs/index.html`. The tool pages are `gdk-pixbuf-query-loaders.1`
   and `gdk-pixbuf-csource.1`.
 - The build is a Makefile. `make` writes the library and loader modules
-  into `build/`. `make test` runs the C tests. `make install` stages into
-  `./prefix` and refuses `/`, `/usr`, and `/usr/local`. A C compiler,
-  make, and pkg-config are enough.
+  into `build/`. `make test` runs the C tests. `PREFIX` defaults to
+  `/usr/local`. `make install` prepends `DESTDIR` and, without `DESTDIR`,
+  refuses `/`, `/usr`, and `/usr/local`. `WITH_SVG=0` or `WITH_AVIF=0`
+  skips that loader. A C compiler, make, and pkg-config are enough.
 - Optional ASan and UBSan: `make asan` and `make asan-test`, in
   `build-asan/`. That build leaves the default `build/` tree alone.
 - One libFuzzer target is provided for each built loader. `make fuzz`
