@@ -57,7 +57,9 @@ Scaling and compositing are described in
 <code>lib/gdk-pixbuf-2.0/2.10.0/loaders</code>. This tree builds
 modules for PNG, JPEG, TIFF, GIF, BMP, ICO, ICNS, ANI, PNM, QTIF, TGA,
 XBM, XPM, WebP, AVIF, and SVG. SVG uses a C librsvg. AVIF uses libavif.
-Both of those libraries are expected under <code>deps/prefix</code>.</p>
+Both of those libraries are expected under <code>deps/prefix</code>.
+<code>WITH_SVG=0</code> skips the SVG loader.
+<code>WITH_AVIF=0</code> skips the AVIF loader.</p>
 
 <p>The XPM format name inside the module is <code>legacy-xpm</code>.
 The module file is <code>libpixbufloader-xpm.so</code>.</p>
@@ -68,13 +70,14 @@ The module file is <code>libpixbufloader-xpm.so</code>.</p>
 
 <pre>make
 make test
-make install</pre>
+make DESTDIR="$PWD/stage" install</pre>
 
 <p><code>make</code> writes the library, the loader modules, and the tools
 into <code>build/</code>. <code>make test</code> runs the C tests.
-<code>make install</code> stages into <code>./prefix</code> and refuses
-<code>/</code>, <code>/usr</code>, and <code>/usr/local</code>.
-Set <code>PREFIX</code> to choose another staging directory.</p>
+<code>PREFIX</code> defaults to <code>/usr/local</code> and is compiled
+into the library. <code>make install</code> copies files under
+<code>$(DESTDIR)$(PREFIX)</code>. Without <code>DESTDIR</code>, install
+refuses <code>/</code>, <code>/usr</code>, and <code>/usr/local</code>.</p>
 
 <p><code>make asan</code> and <code>make asan-test</code> build with
 ASan and UBSan in <code>build-asan/</code>. <code>make fuzz</code>

@@ -10,18 +10,37 @@
 #
 #   make                  library, loaders, and tools in ./build
 #   make test             run the C tests
-#   make install          stage into ./prefix (never /, /usr, or /usr/local)
+#   make install          install under $(DESTDIR)$(PREFIX)
 #   make asan             ASan/UBSan build in ./build-asan; does not install
 #   make asan-test        run the tests under that build
 #   make fuzz             libFuzzer binaries in ./build-fuzz; needs clang
 #   make clean            remove the build directories
 #
+# PREFIX defaults to /usr/local and is compiled into the library. DESTDIR is
+# prepended only at install time. Without DESTDIR, install refuses /, /usr,
+# and /usr/local. Stage a package with DESTDIR set:
+#
+#   make PREFIX=/usr DESTDIR=/tmp/stage install
+#
+# WITH_SVG and WITH_AVIF default to on. Set either to 0, no, or off to skip
+# that loader. librsvg and libavif are required only when the loader is on.
+#
 # Documentation is the static HTML and man pages in docs/. No generator.
 
-PREFIX ?= $(CURDIR)/prefix
+PREFIX ?= /usr/local
+DESTDIR ?=
+WITH_SVG ?= 1
+WITH_AVIF ?= 1
 BUILD ?= build
 CC ?= gcc
 CFLAGS ?= -O2 -g
+
+ifeq ($(filter 0 no off false NO OFF,$(WITH_SVG)),)
+WITH_SVG_ENABLED := 1
+endif
+ifeq ($(filter 0 no off false NO OFF,$(WITH_AVIF)),)
+WITH_AVIF_ENABLED := 1
+endif
 
 VERSION := 2.44.8
 SOVERSION := 0
@@ -50,10 +69,14 @@ WEBP_CFLAGS := $(shell $(PC) --cflags libwebp libwebpdemux)
 WEBP_LIBS := $(shell $(PC) --libs libwebp libwebpdemux)
 WEBP_TEST_CFLAGS := $(shell $(PC) --cflags libwebp libwebpdemux libwebpmux)
 WEBP_TEST_LIBS := $(shell $(PC) --libs libwebp libwebpdemux libwebpmux)
+ifeq ($(WITH_AVIF_ENABLED),1)
 AVIF_CFLAGS := $(shell $(PC) --cflags libavif)
 AVIF_LIBS := $(shell $(PC) --libs libavif)
+endif
+ifeq ($(WITH_SVG_ENABLED),1)
 RSVG_CFLAGS := $(shell $(PC) --cflags librsvg-2.0)
 RSVG_LIBS := $(shell $(PC) --libs-only-L --libs-only-l librsvg-2.0)
+endif
 
 WARN := -Wall -Wpointer-arith -Wformat=2 -Wstrict-prototypes -Wnested-externs \
 	-Wold-style-definition -Wdeclaration-after-statement -Wunused -Wcast-align \
@@ -98,8 +121,6 @@ GEN_HDRS := $(BUILD)/config.h $(BUILD)/gdk-pixbuf/gdk-pixbuf-features.h
 LIB_SONAME := $(BUILD)/libgdk_pixbuf-2.0.so.$(LIBVERSION)
 LIB_LINK := $(BUILD)/libgdk_pixbuf-2.0.so
 
-comma := ,
-
 LIB_OBJS := \
 	$(BUILD)/obj/gdk-pixbuf.o \
 	$(BUILD)/obj/gdk-pixbuf-animation.o \
@@ -129,9 +150,14 @@ MODULES := \
 	$(BUILD)/libpixbufloader-tga.so \
 	$(BUILD)/libpixbufloader-xbm.so \
 	$(BUILD)/libpixbufloader-xpm.so \
-	$(BUILD)/libpixbufloader-webp.so \
-	$(BUILD)/libpixbufloader-avif.so \
-	$(BUILD)/libpixbufloader-svg.so
+	$(BUILD)/libpixbufloader-webp.so
+
+ifeq ($(WITH_AVIF_ENABLED),1)
+MODULES += $(BUILD)/libpixbufloader-avif.so
+endif
+ifeq ($(WITH_SVG_ENABLED),1)
+MODULES += $(BUILD)/libpixbufloader-svg.so
+endif
 
 TOOLS := \
 	$(BUILD)/gdk-pixbuf-query-loaders \
@@ -143,10 +169,18 @@ PLAIN_TESTS := \
 	pixbuf-icc pixbuf-gif pixbuf-dpi pixbuf-threads pixbuf-stream \
 	pixbuf-gif-circular-table pixbuf-save pixbuf-scale pixbuf-scale-two-step \
 	pixbuf-readonly-to-mutable pixbuf-composite pixbuf-jpeg pixbuf-xpm \
-	pixbuf-ico-palette pixbuf-svg pixbuf-area-updated pixbuf-short-gif-write \
+	pixbuf-ico-palette pixbuf-area-updated pixbuf-short-gif-write \
 	pixbuf-reftest pixbuf-randomly-modified
 RESOURCE_TESTS := pixbuf-pixdata pixbuf-resource cve-2015-4491
-TEST_BINS := $(addprefix $(BUILD)/tests/,$(PLAIN_TESTS) $(RESOURCE_TESTS) pixbuf-webp pixbuf-avif)
+EXTRA_TESTS := pixbuf-webp
+ifeq ($(WITH_SVG_ENABLED),1)
+EXTRA_TESTS += pixbuf-svg
+endif
+ifeq ($(WITH_AVIF_ENABLED),1)
+EXTRA_TESTS += pixbuf-avif
+endif
+ALL_TESTS := $(PLAIN_TESTS) $(RESOURCE_TESTS) $(EXTRA_TESTS)
+TEST_BINS := $(addprefix $(BUILD)/tests/,$(ALL_TESTS))
 
 RUNTIME := LD_LIBRARY_PATH=$(abspath $(BUILD)):$(DEPS_LIBDIR)
 TEST_ENV := G_TEST_SRCDIR=$(CURDIR)/tests G_TEST_BUILDDIR=$(abspath $(BUILD))/tests \
@@ -165,7 +199,12 @@ all: check-deps $(LIB_SONAME) $(MODULES) $(TOOLS) $(BUILD)/loaders.cache
 
 check-deps:
 	@$(PC) --exists glib-2.0 gobject-2.0 gmodule-no-export-2.0 gio-2.0 libpng libjpeg libtiff-4 libwebp libwebpdemux libwebpmux
-	@$(PC) --exists 'librsvg-2.0 >= 2.63' libavif
+ifeq ($(WITH_SVG_ENABLED),1)
+	@$(PC) --exists 'librsvg-2.0 >= 2.63'
+endif
+ifeq ($(WITH_AVIF_ENABLED),1)
+	@$(PC) --exists libavif
+endif
 
 $(BUILD) $(BUILD)/obj $(BUILD)/gdk-pixbuf $(BUILD)/tests $(BUILD)/fuzz:
 	mkdir -p $@
@@ -207,8 +246,12 @@ $(BUILD)/obj/io-png.o: EXTRA_CFLAGS := $(PNG_CFLAGS)
 $(BUILD)/obj/io-jpeg.o: EXTRA_CFLAGS := $(JPEG_CFLAGS)
 $(BUILD)/obj/io-tiff.o: EXTRA_CFLAGS := $(TIFF_CFLAGS)
 $(BUILD)/obj/io-webp.o: EXTRA_CFLAGS := $(WEBP_CFLAGS)
+ifeq ($(WITH_AVIF_ENABLED),1)
 $(BUILD)/obj/io-avif.o: EXTRA_CFLAGS := $(AVIF_CFLAGS)
+endif
+ifeq ($(WITH_SVG_ENABLED),1)
 $(BUILD)/obj/io-svg.o: EXTRA_CFLAGS := $(RSVG_CFLAGS)
+endif
 
 $(LIB_SONAME): $(LIB_OBJS)
 	$(CC) -shared -o $@ $(LIB_OBJS) $(SAN_LDFLAGS) $(GLIB_LIBS) -lm \
@@ -217,46 +260,46 @@ $(LIB_SONAME): $(LIB_OBJS)
 	ln -sfn libgdk_pixbuf-2.0.so.$(LIBVERSION) $(BUILD)/libgdk_pixbuf-2.0.so.$(SOVERSION)
 	ln -sfn libgdk_pixbuf-2.0.so.$(SOVERSION) $(LIB_LINK)
 
-# $(1) module name, $(2) objects, $(3) extra libs, $(4) extra link flags
+# $(1) module name, $(2) objects, $(3) extra libs
 define MODULE_RULE
 $(BUILD)/libpixbufloader-$(1).so: $(2) $(LIB_SONAME)
 	$$(CC) -shared -o $$@ $(2) $$(SAN_LDFLAGS) \
 	  -L$(BUILD) -lgdk_pixbuf-2.0 $(3) $$(GLIB_LIBS) \
-	  -Wl,-rpath,$(abspath $(BUILD)) -Wl,-rpath,$(abspath $(LIBDIR)) $(4) \
 	  -Wl,-z,relro -Wl,-z,now
 endef
 
-$(eval $(call MODULE_RULE,png,$(BUILD)/obj/io-png.o,$(PNG_LIBS),))
-$(eval $(call MODULE_RULE,jpeg,$(BUILD)/obj/io-jpeg.o,$(JPEG_LIBS),))
-$(eval $(call MODULE_RULE,gif,$(BUILD)/obj/io-gif.o $(BUILD)/obj/io-gif-animation.o $(BUILD)/obj/lzw.o,,))
-$(eval $(call MODULE_RULE,tiff,$(BUILD)/obj/io-tiff.o,$(TIFF_LIBS),))
-$(eval $(call MODULE_RULE,ani,$(BUILD)/obj/io-ani.o $(BUILD)/obj/io-ani-animation.o,,))
-$(eval $(call MODULE_RULE,bmp,$(BUILD)/obj/io-bmp.o,,))
-$(eval $(call MODULE_RULE,icns,$(BUILD)/obj/io-icns.o,,))
-$(eval $(call MODULE_RULE,ico,$(BUILD)/obj/io-ico.o,,))
-$(eval $(call MODULE_RULE,pnm,$(BUILD)/obj/io-pnm.o,,))
-$(eval $(call MODULE_RULE,qtif,$(BUILD)/obj/io-qtif.o,,))
-$(eval $(call MODULE_RULE,tga,$(BUILD)/obj/io-tga.o $(BUILD)/obj/gdk-pixbuf-buffer-queue.o,,))
-$(eval $(call MODULE_RULE,xbm,$(BUILD)/obj/io-xbm.o,,))
-$(eval $(call MODULE_RULE,xpm,$(BUILD)/obj/io-xpm.o,,))
-$(eval $(call MODULE_RULE,webp,$(BUILD)/obj/io-webp.o,$(WEBP_LIBS),))
-$(eval $(call MODULE_RULE,avif,$(BUILD)/obj/io-avif.o,$(AVIF_LIBS),-Wl$(comma)-rpath$(comma)$(DEPS_LIBDIR)))
-$(eval $(call MODULE_RULE,svg,$(BUILD)/obj/io-svg.o,$(RSVG_LIBS),-Wl$(comma)-rpath$(comma)$(DEPS_LIBDIR)))
+$(eval $(call MODULE_RULE,png,$(BUILD)/obj/io-png.o,$(PNG_LIBS)))
+$(eval $(call MODULE_RULE,jpeg,$(BUILD)/obj/io-jpeg.o,$(JPEG_LIBS)))
+$(eval $(call MODULE_RULE,gif,$(BUILD)/obj/io-gif.o $(BUILD)/obj/io-gif-animation.o $(BUILD)/obj/lzw.o,))
+$(eval $(call MODULE_RULE,tiff,$(BUILD)/obj/io-tiff.o,$(TIFF_LIBS)))
+$(eval $(call MODULE_RULE,ani,$(BUILD)/obj/io-ani.o $(BUILD)/obj/io-ani-animation.o,))
+$(eval $(call MODULE_RULE,bmp,$(BUILD)/obj/io-bmp.o,))
+$(eval $(call MODULE_RULE,icns,$(BUILD)/obj/io-icns.o,))
+$(eval $(call MODULE_RULE,ico,$(BUILD)/obj/io-ico.o,))
+$(eval $(call MODULE_RULE,pnm,$(BUILD)/obj/io-pnm.o,))
+$(eval $(call MODULE_RULE,qtif,$(BUILD)/obj/io-qtif.o,))
+$(eval $(call MODULE_RULE,tga,$(BUILD)/obj/io-tga.o $(BUILD)/obj/gdk-pixbuf-buffer-queue.o,))
+$(eval $(call MODULE_RULE,xbm,$(BUILD)/obj/io-xbm.o,))
+$(eval $(call MODULE_RULE,xpm,$(BUILD)/obj/io-xpm.o,))
+$(eval $(call MODULE_RULE,webp,$(BUILD)/obj/io-webp.o,$(WEBP_LIBS)))
+ifeq ($(WITH_AVIF_ENABLED),1)
+$(eval $(call MODULE_RULE,avif,$(BUILD)/obj/io-avif.o,$(AVIF_LIBS)))
+endif
+ifeq ($(WITH_SVG_ENABLED),1)
+$(eval $(call MODULE_RULE,svg,$(BUILD)/obj/io-svg.o,$(RSVG_LIBS)))
+endif
 
 $(BUILD)/gdk-pixbuf-query-loaders: gdk-pixbuf/queryloaders.c $(LIB_SONAME)
 	$(CC) $(LIB_CFLAGS) -o $@ gdk-pixbuf/queryloaders.c $(SAN_LDFLAGS) \
-	  -L$(BUILD) -lgdk_pixbuf-2.0 $(GLIB_LIBS) $(TOOL_EXTRA_LIBS) \
-	  -Wl,-rpath,$(abspath $(BUILD)) -Wl,-rpath,$(abspath $(LIBDIR))
+	  -L$(BUILD) -lgdk_pixbuf-2.0 $(GLIB_LIBS) $(TOOL_EXTRA_LIBS)
 
 $(BUILD)/gdk-pixbuf-csource: gdk-pixbuf/gdk-pixbuf-csource.c $(LIB_SONAME)
 	$(CC) $(LIB_CFLAGS) -o $@ gdk-pixbuf/gdk-pixbuf-csource.c $(SAN_LDFLAGS) \
-	  -L$(BUILD) -lgdk_pixbuf-2.0 $(GLIB_LIBS) $(TOOL_EXTRA_LIBS) \
-	  -Wl,-rpath,$(abspath $(BUILD)) -Wl,-rpath,$(abspath $(LIBDIR))
+	  -L$(BUILD) -lgdk_pixbuf-2.0 $(GLIB_LIBS) $(TOOL_EXTRA_LIBS)
 
 $(BUILD)/gdk-pixbuf-pixdata: gdk-pixbuf/gdk-pixbuf-pixdata.c $(LIB_SONAME)
 	$(CC) $(LIB_CFLAGS) -o $@ gdk-pixbuf/gdk-pixbuf-pixdata.c $(SAN_LDFLAGS) \
-	  -L$(BUILD) -lgdk_pixbuf-2.0 $(GLIB_LIBS) $(TOOL_EXTRA_LIBS) \
-	  -Wl,-rpath,$(abspath $(BUILD)) -Wl,-rpath,$(abspath $(LIBDIR))
+	  -L$(BUILD) -lgdk_pixbuf-2.0 $(GLIB_LIBS) $(TOOL_EXTRA_LIBS)
 
 $(BUILD)/loaders.cache: $(MODULES) $(BUILD)/gdk-pixbuf-query-loaders
 	$(RUNTIME) $(BUILD)/gdk-pixbuf-query-loaders $(MODULES) > $@
@@ -288,7 +331,7 @@ $(BUILD)/obj/resources.o: $(BUILD)/tests/resources.c $(GEN_HDRS) | $(BUILD)/obj
 test: $(TEST_BINS) $(BUILD)/loaders.cache
 	@fail=0; \
 	cd $(abspath $(BUILD))/tests && \
-	for t in $(addprefix $(abspath $(BUILD))/tests/,$(PLAIN_TESTS) $(RESOURCE_TESTS) pixbuf-webp pixbuf-avif); do \
+	for t in $(addprefix $(abspath $(BUILD))/tests/,$(ALL_TESTS)); do \
 	  printf 'RUN %s\n' "$$t"; \
 	  if ! $(UNSET_PRELOAD) $(TEST_ENV) "$$t"; then \
 	    printf 'FAIL %s\n' "$$t"; fail=1; \
@@ -296,26 +339,57 @@ test: $(TEST_BINS) $(BUILD)/loaders.cache
 	done; \
 	exit $$fail
 
+# Compiled-in paths use PREFIX. DESTDIR is an install-time staging root.
+ifeq ($(DESTDIR),)
+STAGE :=
+else
+STAGE := $(abspath $(DESTDIR))
+endif
+STAGE_LIBDIR := $(STAGE)$(LIBDIR)
+STAGE_BINDIR := $(STAGE)$(BINDIR)
+STAGE_INCLUDEDIR := $(STAGE)$(INCLUDEDIR)
+STAGE_LOADERDIR := $(STAGE)$(LOADERDIR)
+
+HEADERS := \
+	gdk-pixbuf/gdk-pixbuf.h \
+	gdk-pixbuf/gdk-pixbuf-animation.h \
+	gdk-pixbuf/gdk-pixbuf-core.h \
+	gdk-pixbuf/gdk-pixbuf-io.h \
+	gdk-pixbuf/gdk-pixbuf-loader.h \
+	gdk-pixbuf/gdk-pixbuf-macros.h \
+	gdk-pixbuf/gdk-pixbuf-simple-anim.h \
+	gdk-pixbuf/gdk-pixbuf-transform.h \
+	gdk-pixbuf/gdk-pixdata.h \
+	gdk-pixbuf/gdk-pixbuf-enum-types.h \
+	gdk-pixbuf/gdk-pixbuf-marshal.h
+
 install: all
-	@case "$(abspath $(PREFIX))" in \
-	  /|/usr|/usr/local) echo "refusing to install into $(abspath $(PREFIX))"; exit 1;; \
-	esac
-	mkdir -p $(LIBDIR)/pkgconfig $(LOADERDIR) $(BINDIR) $(INCLUDEDIR)
-	cp -a $(LIB_SONAME) $(LIBDIR)/
-	ln -sfn libgdk_pixbuf-2.0.so.$(LIBVERSION) $(LIBDIR)/libgdk_pixbuf-2.0.so.$(SOVERSION)
-	ln -sfn libgdk_pixbuf-2.0.so.$(SOVERSION) $(LIBDIR)/libgdk_pixbuf-2.0.so
-	cp -a $(MODULES) $(LOADERDIR)/
-	cp -a $(TOOLS) $(BINDIR)/
-	cp -a gdk-pixbuf/gdk-pixbuf.h gdk-pixbuf/gdk-pixbuf-animation.h \
-	  gdk-pixbuf/gdk-pixbuf-core.h gdk-pixbuf/gdk-pixbuf-io.h \
-	  gdk-pixbuf/gdk-pixbuf-loader.h gdk-pixbuf/gdk-pixbuf-macros.h \
-	  gdk-pixbuf/gdk-pixbuf-simple-anim.h gdk-pixbuf/gdk-pixbuf-transform.h \
-	  gdk-pixbuf/gdk-pixdata.h gdk-pixbuf/gdk-pixbuf-enum-types.h \
-	  gdk-pixbuf/gdk-pixbuf-marshal.h $(INCLUDEDIR)/
-	cp -a $(BUILD)/gdk-pixbuf/gdk-pixbuf-features.h $(INCLUDEDIR)/
-	LD_LIBRARY_PATH=$(abspath $(LIBDIR)):$(DEPS_LIBDIR) \
-	  $(BINDIR)/gdk-pixbuf-query-loaders $(LOADERDIR)/libpixbufloader-*.so \
-	  > $(LIBDIR)/gdk-pixbuf-2.0/$(BINARY_VERSION)/loaders.cache
+	@if [ -z '$(DESTDIR)' ]; then \
+	  case '$(abspath $(PREFIX))' in \
+	    /|/usr|/usr/local) \
+	      echo 'refusing to install into $(abspath $(PREFIX)) without DESTDIR'; \
+	      exit 1;; \
+	  esac; \
+	fi
+	mkdir -p $(STAGE_LIBDIR)/pkgconfig $(STAGE_LOADERDIR) $(STAGE_BINDIR) $(STAGE_INCLUDEDIR)
+	install -m 755 $(LIB_SONAME) $(STAGE_LIBDIR)/
+	ln -sfn libgdk_pixbuf-2.0.so.$(LIBVERSION) $(STAGE_LIBDIR)/libgdk_pixbuf-2.0.so.$(SOVERSION)
+	ln -sfn libgdk_pixbuf-2.0.so.$(SOVERSION) $(STAGE_LIBDIR)/libgdk_pixbuf-2.0.so
+	install -m 755 $(MODULES) $(STAGE_LOADERDIR)/
+	install -m 755 $(TOOLS) $(STAGE_BINDIR)/
+	install -m 644 $(HEADERS) $(BUILD)/gdk-pixbuf/gdk-pixbuf-features.h $(STAGE_INCLUDEDIR)/
+	set -o pipefail; LD_LIBRARY_PATH=$(abspath $(BUILD)):$(DEPS_LIBDIR) \
+	  $(BUILD)/gdk-pixbuf-query-loaders $(STAGE_LOADERDIR)/libpixbufloader-*.so \
+	  | awk -v d='$(STAGE)' 'd != "" { \
+	      out = ""; \
+	      while ((i = index($$0, d)) > 0) { \
+	        out = out substr($$0, 1, i - 1); \
+	        $$0 = substr($$0, i + length(d)); \
+	      } \
+	      $$0 = out $$0; \
+	    } { print }' \
+	  > $(STAGE_LIBDIR)/gdk-pixbuf-2.0/$(BINARY_VERSION)/loaders.cache
+	chmod 644 $(STAGE_LIBDIR)/gdk-pixbuf-2.0/$(BINARY_VERSION)/loaders.cache
 	@{ \
 	  echo 'prefix=$(abspath $(PREFIX))'; \
 	  echo 'libdir=$${prefix}/lib'; \
@@ -330,7 +404,8 @@ install: all
 	  echo 'Requires: gobject-2.0 gio-2.0'; \
 	  echo 'Libs: -L$${libdir} -lgdk_pixbuf-2.0'; \
 	  echo 'Cflags: -I$${includedir}/gdk-pixbuf-2.0'; \
-	} > $(LIBDIR)/pkgconfig/gdk-pixbuf-2.0.pc
+	} > $(STAGE_LIBDIR)/pkgconfig/gdk-pixbuf-2.0.pc
+	chmod 644 $(STAGE_LIBDIR)/pkgconfig/gdk-pixbuf-2.0.pc
 
 asan:
 	$(MAKE) BUILD=build-asan SANITIZE=1 all
@@ -342,9 +417,16 @@ FUZZ_BINS := \
 	$(BUILD)/fuzz/fuzz-png $(BUILD)/fuzz/fuzz-jpeg $(BUILD)/fuzz/fuzz-gif \
 	$(BUILD)/fuzz/fuzz-tiff $(BUILD)/fuzz/fuzz-bmp $(BUILD)/fuzz/fuzz-ico \
 	$(BUILD)/fuzz/fuzz-xpm $(BUILD)/fuzz/fuzz-xbm $(BUILD)/fuzz/fuzz-pnm \
-	$(BUILD)/fuzz/fuzz-tga $(BUILD)/fuzz/fuzz-webp $(BUILD)/fuzz/fuzz-avif \
-	$(BUILD)/fuzz/fuzz-svg $(BUILD)/fuzz/fuzz-ani $(BUILD)/fuzz/fuzz-icns \
+	$(BUILD)/fuzz/fuzz-tga $(BUILD)/fuzz/fuzz-webp \
+	$(BUILD)/fuzz/fuzz-ani $(BUILD)/fuzz/fuzz-icns \
 	$(BUILD)/fuzz/fuzz-qtif
+
+ifeq ($(WITH_AVIF_ENABLED),1)
+FUZZ_BINS += $(BUILD)/fuzz/fuzz-avif
+endif
+ifeq ($(WITH_SVG_ENABLED),1)
+FUZZ_BINS += $(BUILD)/fuzz/fuzz-svg
+endif
 
 $(BUILD)/fuzz/fuzz-png: FUZZ_FORMAT := png
 $(BUILD)/fuzz/fuzz-jpeg: FUZZ_FORMAT := jpeg
