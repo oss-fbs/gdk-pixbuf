@@ -26,6 +26,8 @@ the current gdk-pixbuf. Rust is not needed.
   skips that loader. `WITH_INTROSPECTION` builds `GdkPixbuf-2.0` and
   `GdkPixdata-2.0` when `g-ir-scanner` is installed. A C compiler, make,
   and pkg-config are enough.
+- An optional C++ wrapper is built with `WITH_CXX=1` and is off by
+  default. It calls the C library. Loaders and pixel handling stay in C.
 - Optional ASan and UBSan: `make asan` and `make asan-test`, in
   `build-asan/`. That build leaves the default `build/` tree alone.
 - One libFuzzer target is provided for each built loader. `make fuzz`

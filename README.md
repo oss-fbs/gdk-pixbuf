@@ -65,6 +65,12 @@ GObject introspection is optional. `WITH_INTROSPECTION` is on when
 `GdkPixbuf-2.0.gir`, `GdkPixbuf-2.0.typelib`, `GdkPixdata-2.0.gir`, and
 `GdkPixdata-2.0.typelib`.
 
+The C++ wrapper is off by default. `make WITH_CXX=1` builds
+`libgdk_pixbuf_cxx-2.0.so` and installs `gdk-pixbuf-cxx.h` with the
+other headers. The wrapper calls the C functions. It does not
+reimplement loaders or pixel handling. A C++ compiler is required only
+when the wrapper is on.
+
 ### Building and installing
 
 ```sh

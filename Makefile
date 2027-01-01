@@ -29,14 +29,19 @@
 # otherwise. Set it to 0, no, or off to skip. The C build does not run it
 # unless the scanner is found. No Rust is required.
 #
+# WITH_CXX defaults to off. Set it to 1 to build the optional C++ wrapper.
+# The wrapper calls the C library. A C++ compiler is required only then.
+#
 # Documentation is the static HTML and man pages in docs/. No generator.
 
 PREFIX ?= /usr/local
 DESTDIR ?=
 WITH_SVG ?= 1
 WITH_AVIF ?= 1
+WITH_CXX ?= 0
 BUILD ?= build
 CC ?= gcc
+CXX ?= g++
 CFLAGS ?= -O2 -g
 
 ifeq ($(filter 0 no off false NO OFF,$(WITH_SVG)),)
@@ -44,6 +49,9 @@ WITH_SVG_ENABLED := 1
 endif
 ifeq ($(filter 0 no off false NO OFF,$(WITH_AVIF)),)
 WITH_AVIF_ENABLED := 1
+endif
+ifeq ($(filter 0 no off false NO OFF,$(WITH_CXX)),)
+WITH_CXX_ENABLED := 1
 endif
 
 G_IR_SCANNER := $(shell command -v g-ir-scanner 2>/dev/null)
@@ -139,6 +147,10 @@ TEST_CFLAGS := -std=gnu99 $(WARN) $(CFLAGS) $(SAN_FLAGS) $(CPPFLAGS) \
 GEN_HDRS := $(BUILD)/config.h $(BUILD)/gdk-pixbuf/gdk-pixbuf-features.h
 LIB_SONAME := $(BUILD)/libgdk_pixbuf-2.0.so.$(LIBVERSION)
 LIB_LINK := $(BUILD)/libgdk_pixbuf-2.0.so
+CXX_SOVERSION := 0
+CXX_LIBVERSION := 0.0.0
+CXX_SONAME := $(BUILD)/libgdk_pixbuf_cxx-2.0.so.$(CXX_LIBVERSION)
+CXX_LINK := $(BUILD)/libgdk_pixbuf_cxx-2.0.so
 
 LIB_OBJS := \
 	$(BUILD)/obj/gdk-pixbuf.o \
@@ -217,6 +229,9 @@ endif
 all: check-deps $(LIB_SONAME) $(MODULES) $(TOOLS) $(BUILD)/loaders.cache
 ifeq ($(WITH_INTROSPECTION_ENABLED),1)
 all: $(BUILD)/GdkPixbuf-2.0.typelib $(BUILD)/GdkPixdata-2.0.typelib
+endif
+ifeq ($(WITH_CXX_ENABLED),1)
+all: $(CXX_SONAME)
 endif
 
 check-deps:
@@ -397,6 +412,21 @@ $(BUILD)/GdkPixbuf-2.0.typelib: $(BUILD)/GdkPixbuf-2.0.gir
 $(BUILD)/GdkPixdata-2.0.typelib: $(BUILD)/GdkPixdata-2.0.gir $(BUILD)/GdkPixbuf-2.0.typelib
 	$(G_IR_COMPILER) --includedir=$(abspath $(BUILD)) --output=$@ $<
 
+$(BUILD)/obj/gdk-pixbuf-cxx.o: gdk-pixbuf-cxx/gdk-pixbuf-cxx.cpp \
+		gdk-pixbuf-cxx/gdk-pixbuf-cxx.h $(GEN_HDRS) | $(BUILD)/obj
+	$(CXX) -std=c++17 -fPIC -fvisibility=hidden -Wall -Wextra -Werror=return-type \
+	  $(CFLAGS) $(SAN_FLAGS) $(GLIB_CFLAGS) \
+	  -I$(BUILD) -I$(BUILD)/gdk-pixbuf -I. -Igdk-pixbuf \
+	  -c -o $@ gdk-pixbuf-cxx/gdk-pixbuf-cxx.cpp
+
+$(CXX_SONAME): $(BUILD)/obj/gdk-pixbuf-cxx.o $(LIB_SONAME)
+	$(CXX) -shared -o $@ $(BUILD)/obj/gdk-pixbuf-cxx.o $(SAN_LDFLAGS) \
+	  -L$(BUILD) -lgdk_pixbuf-2.0 $(GLIB_LIBS) \
+	  -Wl,-soname,libgdk_pixbuf_cxx-2.0.so.$(CXX_SOVERSION) \
+	  -Wl,-z,relro -Wl,-z,now
+	ln -sfn libgdk_pixbuf_cxx-2.0.so.$(CXX_LIBVERSION) $(BUILD)/libgdk_pixbuf_cxx-2.0.so.$(CXX_SOVERSION)
+	ln -sfn libgdk_pixbuf_cxx-2.0.so.$(CXX_SOVERSION) $(CXX_LINK)
+
 $(BUILD)/obj/test-common.o: tests/test-common.c $(GEN_HDRS) | $(BUILD)/obj
 	$(CC) $(TEST_CFLAGS) -c -o $@ $<
 
@@ -507,6 +537,24 @@ install: all
 	  install -m 644 $(BUILD)/GdkPixbuf-2.0.gir $(BUILD)/GdkPixdata-2.0.gir $(STAGE_GIRDIR)/; \
 	  install -m 644 $(BUILD)/GdkPixbuf-2.0.typelib $(BUILD)/GdkPixdata-2.0.typelib $(STAGE_TYPELIBDIR)/; \
 	fi
+ifeq ($(WITH_CXX_ENABLED),1)
+	install -m 755 $(CXX_SONAME) $(STAGE_LIBDIR)/
+	ln -sfn libgdk_pixbuf_cxx-2.0.so.$(CXX_LIBVERSION) $(STAGE_LIBDIR)/libgdk_pixbuf_cxx-2.0.so.$(CXX_SOVERSION)
+	ln -sfn libgdk_pixbuf_cxx-2.0.so.$(CXX_SOVERSION) $(STAGE_LIBDIR)/libgdk_pixbuf_cxx-2.0.so
+	install -m 644 gdk-pixbuf-cxx/gdk-pixbuf-cxx.h $(STAGE_INCLUDEDIR)/
+	@{ \
+	  echo 'prefix=$(abspath $(PREFIX))'; \
+	  echo 'libdir=$${prefix}/lib'; \
+	  echo 'includedir=$${prefix}/include'; \
+	  echo 'Name: GdkPixbuf C++'; \
+	  echo 'Description: C++ wrappers for the image loading library'; \
+	  echo 'Version: $(VERSION)'; \
+	  echo 'Requires: gdk-pixbuf-2.0'; \
+	  echo 'Libs: -L$${libdir} -lgdk_pixbuf_cxx-2.0'; \
+	  echo 'Cflags: -I$${includedir}/gdk-pixbuf-2.0'; \
+	} > $(STAGE_LIBDIR)/pkgconfig/gdk-pixbuf-cxx-2.0.pc
+	chmod 644 $(STAGE_LIBDIR)/pkgconfig/gdk-pixbuf-cxx-2.0.pc
+endif
 
 asan:
 	$(MAKE) BUILD=build-asan SANITIZE=1 WITH_INTROSPECTION=0 all
